@@ -1,8 +1,16 @@
 (function () {
   "use strict";
 
-  const APP_VERSION = "v261128.2";
+  const APP_VERSION = "v261129.1";
   const APP_CHANGELOG = [
+    {
+      version: "v261129.1",
+      date: "2026/11/29（第 1 次修改）",
+      items: [
+        "【錯字偵測即時進度條】執行離線偵測或 AI 深度校對時，會即時顯示目前步驟、進度百分比、已耗時秒數與正在檢核的稿單區段（例如【新聞標題】、【主播稿頭】、【內文破口 OS】），避免誤以為畫面當機。",
+        "【個人設定 API Key 安全提醒與申請指引】在 Gemini API Key 欄位旁加上紅字安全提醒（妥善保管 Key，如有外流疑慮即刻刪除重申），並附上 Google AI Studio 官方申請連結與操作步驟。"
+      ]
+    },
     {
       version: "v261128.2",
       date: "2026/11/28（第 2 次修改）",
@@ -725,6 +733,11 @@
     btnRunAiSpell: document.getElementById("btnRunAiSpell"),
     btnApplyAllSpell: document.getElementById("btnApplyAllSpell"),
     spellCheckSummary: document.getElementById("spellCheckSummary"),
+    spellProgressBox: document.getElementById("spellProgressBox"),
+    spellProgressText: document.getElementById("spellProgressText"),
+    spellProgressMeta: document.getElementById("spellProgressMeta"),
+    spellProgressFill: document.getElementById("spellProgressFill"),
+    spellProgressDetail: document.getElementById("spellProgressDetail"),
     spellCheckList: document.getElementById("spellCheckList"),
     btnDoneSpellCheck: document.getElementById("btnDoneSpellCheck"),
 
@@ -2261,17 +2274,95 @@
 
   // ---------- Spell Check Modal ----------
 
+  let spellRunToken = 0;
+  let spellProgressTimer = null;
+
+  function clearSpellProgressTimer() {
+    if (spellProgressTimer) {
+      clearInterval(spellProgressTimer);
+      spellProgressTimer = null;
+    }
+  }
+
+  function setSpellButtonsBusy(isBusy) {
+    if (els.btnRunOfflineSpell) els.btnRunOfflineSpell.disabled = isBusy;
+    if (els.btnRunAiSpell) els.btnRunAiSpell.disabled = isBusy;
+    if (isBusy && els.btnApplyAllSpell) els.btnApplyAllSpell.disabled = true;
+  }
+
+  function showSpellProgress(percent, stage, detail, elapsedSec) {
+    if (!els.spellProgressBox) return;
+    const pct = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+    els.spellProgressBox.classList.remove("hidden");
+    if (els.spellProgressText) els.spellProgressText.textContent = stage || "偵測中...";
+    if (els.spellProgressMeta) {
+      els.spellProgressMeta.textContent =
+        typeof elapsedSec === "number" ? `${pct}% · ${elapsedSec.toFixed(1)}s` : `${pct}%`;
+    }
+    if (els.spellProgressFill) els.spellProgressFill.style.width = `${pct}%`;
+    if (els.spellProgressDetail) els.spellProgressDetail.textContent = detail || "";
+  }
+
+  function hideSpellProgress() {
+    clearSpellProgressTimer();
+    if (els.spellProgressBox) els.spellProgressBox.classList.add("hidden");
+  }
+
   function runAndRenderSpellCheck(useAi) {
     if (!window.NewsSpellChecker) {
       showToast("錯字偵測模組尚未載入", true);
       return;
     }
 
+    const runId = ++spellRunToken;
+    clearSpellProgressTimer();
+    const activeFields = window.NewsSpellChecker.collectDraftFields(draft).filter((f) => f.text.trim());
+
     if (useAi) {
-      els.spellCheckSummary.textContent = "正在呼叫 Gemini AI 進行深度語意錯字校對...";
-      els.spellCheckList.innerHTML = '<p class="help-text" style="padding:12px;">AI 分析中，請稍候...</p>';
-      window.NewsSpellChecker.runAiSpellCheck(draft, config.geminiApiKey)
+      const startAt = Date.now();
+      let currentStage = "步驟 1/4：準備進行 AI 深度語意校對...";
+      let currentDetail = activeFields.length
+        ? `即將檢核共 ${activeFields.length} 個區段：${activeFields[0].label}`
+        : "正在檢查稿單內容...";
+      let currentPct = 8;
+      let cycleIdx = 0;
+
+      setSpellButtonsBusy(true);
+      els.spellCheckSummary.textContent = "正在執行 Gemini AI 深度錯字校對（請稍候，切勿重複點擊）...";
+      els.spellCheckList.innerHTML = "";
+      showSpellProgress(currentPct, currentStage, currentDetail, 0);
+
+      spellProgressTimer = setInterval(() => {
+        if (runId !== spellRunToken) {
+          clearSpellProgressTimer();
+          return;
+        }
+        const elapsedSec = (Date.now() - startAt) / 1000;
+        if (currentPct >= 40 && currentPct < 88) {
+          currentPct = Math.min(88, currentPct + 2);
+        }
+        if (activeFields.length) {
+          const f = activeFields[cycleIdx % activeFields.length];
+          cycleIdx += 1;
+          currentDetail = `正在檢核區段 (${((cycleIdx - 1) % activeFields.length) + 1}/${activeFields.length})：${f.label}（等待 Gemini 回應中）`;
+        }
+        showSpellProgress(currentPct, currentStage, currentDetail, elapsedSec);
+      }, 400);
+
+      window.NewsSpellChecker.runAiSpellCheck(draft, config.geminiApiKey, (prog) => {
+        if (runId !== spellRunToken || !prog) return;
+        currentPct = Math.max(currentPct, Number(prog.percent) || 0);
+        if (prog.stage) currentStage = prog.stage;
+        if (prog.detail) currentDetail = prog.detail;
+        const elapsedSec = (Date.now() - startAt) / 1000;
+        els.spellCheckSummary.textContent = currentStage;
+        showSpellProgress(currentPct, currentStage, currentDetail, elapsedSec);
+      })
         .then((res) => {
+          if (runId !== spellRunToken) return;
+          clearSpellProgressTimer();
+          setSpellButtonsBusy(false);
+          hideSpellProgress();
           spellState = {
             issues: res.issues,
             fields: res.fields,
@@ -2280,23 +2371,72 @@
           renderSpellCheckList();
         })
         .catch((err) => {
+          if (runId !== spellRunToken) return;
+          clearSpellProgressTimer();
           showToast(err.message, true);
-          const offRes = window.NewsSpellChecker.runOfflineSpellCheck(draft, {
-            officials,
-            customTypoRules: config.customTypoRules
-          });
-          spellState = { issues: offRes.issues, fields: offRes.fields, sourceLabel: "離線詞庫" };
-          renderSpellCheckList();
+          showSpellProgress(95, "AI 連線異常，改以離線詞庫備援偵測中...", err.message);
+          setTimeout(() => {
+            if (runId !== spellRunToken) return;
+            setSpellButtonsBusy(false);
+            hideSpellProgress();
+            const offRes = window.NewsSpellChecker.runOfflineSpellCheck(draft, {
+              officials,
+              customTypoRules: config.customTypoRules
+            });
+            spellState = { issues: offRes.issues, fields: offRes.fields, sourceLabel: "離線詞庫" };
+            renderSpellCheckList();
+          }, 260);
         });
       return;
     }
 
-    const res = window.NewsSpellChecker.runOfflineSpellCheck(draft, {
-      officials,
-      customTypoRules: config.customTypoRules
-    });
-    spellState = { issues: res.issues, fields: res.fields, sourceLabel: "離線詞庫" };
-    renderSpellCheckList();
+    // Offline spellcheck with visible step-by-step section progress feedback
+    setSpellButtonsBusy(true);
+    els.spellCheckList.innerHTML = "";
+    const totalFields = activeFields.length;
+    if (!totalFields) {
+      setSpellButtonsBusy(false);
+      hideSpellProgress();
+      const res = window.NewsSpellChecker.runOfflineSpellCheck(draft, {
+        officials,
+        customTypoRules: config.customTypoRules
+      });
+      spellState = { issues: res.issues, fields: res.fields, sourceLabel: "離線詞庫" };
+      renderSpellCheckList();
+      return;
+    }
+
+    els.spellCheckSummary.textContent = `正在以離線詞庫掃描全篇 ${totalFields} 個區段...`;
+    let scanIdx = 0;
+    const stepMs = Math.max(25, Math.min(60, Math.floor(280 / totalFields)));
+    const advanceOfflineProgress = () => {
+      if (runId !== spellRunToken) return;
+      if (scanIdx < totalFields) {
+        const f = activeFields[scanIdx];
+        const pct = Math.round(((scanIdx + 1) / totalFields) * 90);
+        showSpellProgress(
+          pct,
+          `正在掃描區段 (${scanIdx + 1}/${totalFields})：${f.label}`,
+          "檢查常用錯別字、簡體字殘留、標點符號與高雄首長人名..."
+        );
+        scanIdx += 1;
+        setTimeout(advanceOfflineProgress, stepMs);
+        return;
+      }
+      const res = window.NewsSpellChecker.runOfflineSpellCheck(draft, {
+        officials,
+        customTypoRules: config.customTypoRules
+      });
+      showSpellProgress(100, "離線詞庫掃描完成", `共檢核 ${totalFields} 個區段，檢出 ${res.issues.length} 處疑似問題`);
+      setTimeout(() => {
+        if (runId !== spellRunToken) return;
+        setSpellButtonsBusy(false);
+        hideSpellProgress();
+        spellState = { issues: res.issues, fields: res.fields, sourceLabel: "離線詞庫" };
+        renderSpellCheckList();
+      }, 120);
+    };
+    advanceOfflineProgress();
   }
 
   function renderSpellCheckList() {
@@ -2456,6 +2596,9 @@
   }
 
   function closeSpellCheckModal() {
+    spellRunToken += 1;
+    hideSpellProgress();
+    setSpellButtonsBusy(false);
     els.spellCheckModal.classList.add("hidden");
   }
 

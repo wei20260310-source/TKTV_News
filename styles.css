@@ -1613,6 +1613,89 @@ select:focus {
   margin-top: 3px;
 }
 
+.api-key-warning {
+  color: var(--danger);
+  font-weight: 700;
+  font-size: 12.5px;
+}
+
+.inline-link {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+/* Spell Check Live Progress Indicator */
+.spell-progress-box {
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--accent);
+  border-radius: 9px;
+  padding: 11px 14px;
+  background: var(--surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.spell-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.spell-spinner {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 2.5px solid var(--border-strong);
+  border-top-color: var(--accent);
+  display: inline-block;
+  flex-shrink: 0;
+  animation: spellSpin 0.8s linear infinite;
+}
+
+@keyframes spellSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spell-progress-text {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.spell-progress-meta {
+  font-size: 12.5px;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.spell-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.spell-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.25s ease;
+}
+
+.spell-progress-detail {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+
 @media (max-width: 1024px) {
   .workspace {
     grid-template-columns: 1fr;

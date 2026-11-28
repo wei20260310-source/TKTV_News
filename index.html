@@ -13,7 +13,7 @@
   <header class="topbar">
     <div class="topbar-brand">
       <h1 class="topbar-title">【港都新聞】主播稿輸出系統</h1>
-      <button type="button" id="appVersionBadge" class="version-badge" title="點擊查看版本更新紀錄">v261128.2</button>
+      <button type="button" id="appVersionBadge" class="version-badge" title="點擊查看版本更新紀錄">v261129.1</button>
       <span id="autosaveStatus" class="autosave-badge">已開啟本機自動暫存</span>
     </div>
     <div class="topbar-actions">
@@ -496,8 +496,14 @@
           </div>
 
           <div class="form-group full-span">
-            <label for="cfgGeminiApiKey">AI 錯字偵測 Gemini API Key（選填）</label>
+            <div class="label-row" style="flex-wrap: wrap; gap: 6px;">
+              <label for="cfgGeminiApiKey">AI 錯字偵測 Gemini API Key（選填）</label>
+              <span class="api-key-warning">⚠ 好好保管 Key，如有外流疑慮即刻刪除重新申請</span>
+            </div>
             <input type="text" id="cfgGeminiApiKey" placeholder="選填，離線偵測免填即可使用">
+            <p class="help-text" style="margin: 5px 0 0 0; line-height: 1.55;">
+              申請與管理方式：前往 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="inline-link">Google AI Studio（aistudio.google.com/apikey）</a> → 登入 Google 帳號 → 點擊「建立 API 金鑰（Create API key）」複製貼上即可；若疑有外流，請立即回到同一頁面刪除舊金鑰並重新申請。
+            </p>
           </div>
 
           <div class="form-group full-span">
@@ -564,6 +570,20 @@
         <p class="help-text" style="margin: 0;">
           偵測範圍包含【小標】、【地名標】、【新聞標題】、【主播稿頭】、【內文破口 OS / SUPER / NS】及自訂規則；可逐筆選擇「套用建議」、「手動更改」或「略過」。
         </p>
+
+        <div id="spellProgressBox" class="spell-progress-box hidden" role="status" aria-live="polite">
+          <div class="spell-progress-head">
+            <div class="input-inline-group">
+              <span class="spell-spinner" aria-hidden="true"></span>
+              <span id="spellProgressText" class="spell-progress-text">準備開始偵測...</span>
+            </div>
+            <span id="spellProgressMeta" class="spell-progress-meta">0%</span>
+          </div>
+          <div class="spell-progress-track">
+            <div id="spellProgressFill" class="spell-progress-fill" style="width: 0%;"></div>
+          </div>
+          <div id="spellProgressDetail" class="spell-progress-detail"></div>
+        </div>
 
         <div id="spellCheckList" class="spell-issue-list"></div>
       </div>
@@ -795,7 +815,7 @@
         <div id="changelogList" class="changelog-list"></div>
       </div>
       <div class="modal-footer">
-        <span class="help-text">目前使用版本：<strong id="changelogCurrentVer">v261128.2</strong></span>
+        <span class="help-text">目前使用版本：<strong id="changelogCurrentVer">v261129.1</strong></span>
         <button type="button" id="btnDoneChangelog" class="btn btn-primary">關閉</button>
       </div>
     </div>

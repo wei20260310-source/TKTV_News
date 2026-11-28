@@ -570,7 +570,7 @@
     return candidates.map((c) => c.id);
   }
 
-  async function resolveGeminiCandidateModels(cleanKey) {
+  async function resolveGeminiCandidateModels(cleanKey, emitProgress) {
     const ordered = [];
     const pushUnique = (id) => {
       if (id && !ordered.includes(id)) ordered.push(id);
@@ -578,6 +578,10 @@
 
     const cached = workingModelCache.get(cleanKey);
     if (cached) pushUnique(cached);
+
+    if (typeof emitProgress === "function") {
+      emitProgress(25, "步驟 2/4：連線 Gemini API 查詢可用模型...", "檢查金鑰權限與最新文字模型");
+    }
 
     try {
       const listUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`;
@@ -605,20 +609,35 @@
     return ordered;
   }
 
-  async function runAiSpellCheck(draft, apiKey) {
+  async function runAiSpellCheck(draft, apiKey, onProgress) {
     const cleanKey = String(apiKey || "").trim();
     if (!cleanKey) {
       throw new Error("尚未設定 Gemini API Key，請先至「個人設定」填入 API Key，或直接使用內建離線錯字偵測。");
     }
+
+    const emitProgress = (percent, stage, detail) => {
+      if (typeof onProgress === "function") {
+        onProgress({ percent, stage, detail });
+      }
+    };
+
     const fields = collectDraftFields(draft);
-    const payloadText = fields
-      .filter((f) => f.text.trim())
+    const activeFields = fields.filter((f) => f.text.trim());
+    const payloadText = activeFields
       .map((f) => `[${f.id}] ${f.label}\n${f.text}`)
       .join("\n---\n");
 
     if (!payloadText.trim()) {
-      return { issues: [], fields };
+      emitProgress(100, "掃描完成", "稿單目前沒有可校對的文字內容");
+      return { issues: [], fields, modelUsed: "" };
     }
+
+    const previewLabels = activeFields.slice(0, 4).map((f) => f.label).join("、");
+    emitProgress(
+      10,
+      "步驟 1/4：整理待檢核稿單區段...",
+      `共 ${activeFields.length} 個非空白區段（${previewLabels}${activeFields.length > 4 ? " 等" : ""}）`
+    );
 
     const prompt = [
       "你是台灣電視台新聞（港都新聞）的資深文字編輯。請檢查以下新聞稿單各欄位的繁體中文錯別字、簡體字殘留、成語誤寫、地名或人名疑似筆誤、漏字或明顯標點錯誤。",
@@ -629,13 +648,21 @@
       payloadText
     ].join("\n");
 
-    const candidates = await resolveGeminiCandidateModels(cleanKey);
+    const candidates = await resolveGeminiCandidateModels(cleanKey, emitProgress);
     const toTry = candidates.slice(0, 4);
     let data = null;
     let modelUsed = "";
     let lastError = null;
 
-    for (const model of toTry) {
+    for (let aIdx = 0; aIdx < toTry.length; aIdx++) {
+      const model = toTry[aIdx];
+      const attemptPct = Math.min(72, 40 + aIdx * 8);
+      emitProgress(
+        attemptPct,
+        `步驟 3/4：AI 深度校對中（模型：${model}）`,
+        `正在送出全篇共 ${activeFields.length} 個區段進行語意與錯字分析...`
+      );
+
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
       const resp = await fetch(endpoint, {
         method: "POST",
@@ -671,6 +698,13 @@
 
       lastError = new Error(`AI 校對 API 呼叫失敗 (${resp.status}, ${model})：${detail}`);
       if (resp.status === 404 || resp.status === 400 || resp.status === 429 || resp.status === 503) {
+        if (aIdx < toTry.length - 1) {
+          emitProgress(
+            attemptPct + 5,
+            `模型 ${model} 暫不可用 (${resp.status})，自動切換備援模型...`,
+            detail
+          );
+        }
         continue;
       }
       throw lastError;
@@ -679,6 +713,12 @@
     if (!data) {
       throw lastError || new Error("AI 校對 API 呼叫失敗：目前沒有可用的 Gemini 模型");
     }
+
+    emitProgress(
+      92,
+      "步驟 4/4：正在解析 AI 回傳結果並逐段標註錯字位置...",
+      `已完成 ${modelUsed} 校對，比對原文位置中`
+    );
 
     const rawText =
       data &&
@@ -734,6 +774,7 @@
       }
     }
 
+    emitProgress(100, "校對完成", `共檢出 ${issues.length} 處疑似問題`);
     return { issues, fields, modelUsed };
   }
 
