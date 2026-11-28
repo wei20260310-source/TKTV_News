@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>【港都新聞】主播稿輸出系統</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="bg-wallpaper-layer" aria-hidden="true"></div>
+  <div class="bg-overlay-layer" aria-hidden="true"></div>
+
+  <header class="topbar">
+    <div class="topbar-brand">
+      <h1 class="topbar-title">【港都新聞】主播稿輸出系統</h1>
+      <span id="autosaveStatus" class="autosave-badge">已開啟本機自動暫存</span>
+    </div>
+    <div class="topbar-actions">
+      <div class="theme-switcher" role="group" aria-label="介面外觀選擇">
+        <button type="button" id="btnThemeLight" class="theme-btn">☀ 明亮</button>
+        <button type="button" id="btnThemeDark" class="theme-btn">🌙 深色</button>
+        <button type="button" id="btnOpenAppearance" class="theme-btn">🎨 自訂外觀</button>
+      </div>
+      <button type="button" id="btnOpenOfficials" class="btn btn-ghost-light">🏛 機關首長、人事</button>
+      <button type="button" id="btnOpenSpellCheckTop" class="btn btn-ghost-light">🔍 錯字偵測</button>
+      <button type="button" id="btnNewDraft" class="btn btn-ghost-light">＋ 新增空白稿件</button>
+      <button type="button" id="btnLoadSample" class="btn btn-ghost-light">載入範例</button>
+      <button type="button" id="btnImportDraft" class="btn btn-ghost-light">讀取草稿 (.json)</button>
+      <button type="button" id="btnExportDraft" class="btn btn-ghost-light">儲存草稿 (.json)</button>
+      <button type="button" id="btnOpenSettings" class="btn btn-primary">⚙ 個人設定 (JSON)</button>
+    </div>
+  </header>
+
+  <input type="file" id="fileImportDraft" accept=".json,application/json" class="hidden">
+  <input type="file" id="fileImportConfig" accept=".json,application/json" class="hidden">
+  <input type="file" id="fileUploadWallpaper" accept="image/*" class="hidden">
+  <input type="file" id="fileImportOfficials" accept=".json,application/json" class="hidden">
+
+  <main class="workspace">
+    <!-- 左欄：編輯區 -->
+    <section class="editor-column">
+      <!-- 1. 基本資訊 -->
+      <article class="card">
+        <div class="card-header">
+          <h2 class="card-title">1. 基本資訊</h2>
+          <span class="card-meta">上方為自動代入，下方實線大框為主要填寫區</span>
+        </div>
+
+        <!-- 精巧自動代入帶（日期、記者） -->
+        <div class="compact-autofill-strip">
+          <div class="compact-strip-header">
+            <span>預設自動代入資料（需要調整時再點選修改）</span>
+            <span class="role-badge badge-auto">自動代入</span>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <div class="label-row">
+                <label for="inputDateRoc">【採訪日期】民國年</label>
+                <div class="input-inline-group">
+                  <button type="button" id="btnDateToday" class="btn btn-secondary btn-xs">今天</button>
+                  <button type="button" id="btnDateTomorrow" class="btn btn-secondary btn-xs">明天</button>
+                </div>
+              </div>
+              <div class="input-inline-group">
+                <input type="text" id="inputDateRoc" placeholder="例如 1151128" maxlength="8">
+                <input type="date" id="inputDatePicker" title="選擇西元日期自動轉民國年">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <div class="label-row">
+                <label for="inputReporter">【採訪記者】</label>
+                <span class="help-text">點選下方姓名可快速加入／移除搭檔</span>
+              </div>
+              <input type="text" id="inputReporter" placeholder="例如 張世明 或 洪俊傑 李品蓉">
+              <div id="reporterChips" class="chips-row"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 重點手動輸入區 -->
+        <div class="form-grid">
+          <div class="form-group">
+            <div class="label-row">
+              <span class="label-with-badge">
+                <label for="inputSubTitle">【小標】</label>
+                <span class="role-badge badge-input">填寫</span>
+              </span>
+              <span id="subTitleCounter" class="counter-pill">0 / 6 字</span>
+            </div>
+            <input type="text" id="inputSubTitle" class="input-prominent" placeholder="例如 南瓜畢業囉">
+          </div>
+
+          <div class="form-group">
+            <div class="label-row">
+              <span class="label-with-badge">
+                <label for="inputDistrict">【地名標】</label>
+                <span class="role-badge badge-input">填寫</span>
+              </span>
+              <span class="help-text">內建高雄 38 區</span>
+            </div>
+            <input type="text" id="inputDistrict" class="input-prominent" list="districtDatalist" placeholder="例如 鳳山區">
+            <datalist id="districtDatalist"></datalist>
+          </div>
+        </div>
+
+        <!-- 選填：店家／地點資訊 -->
+        <div class="optional-box">
+          <div class="optional-box-header">
+            <label class="checkbox-label">
+              <input type="checkbox" id="chkShowShopInfo">
+              <span>加入店家／地點資訊（美食探店新聞用：【店名】、【地址】）</span>
+            </label>
+          </div>
+          <div id="shopInfoBody" class="optional-box-body form-grid hidden">
+            <div class="form-group">
+              <span class="label-with-badge">
+                <label for="inputShopName">【店名】</label>
+                <span class="role-badge badge-input">填寫</span>
+              </span>
+              <input type="text" id="inputShopName" class="input-prominent" placeholder="例如 小西餐 petit bistro 西式餐盒">
+            </div>
+            <div class="form-group">
+              <span class="label-with-badge">
+                <label for="inputShopAddress">【地址】</label>
+                <span class="role-badge badge-input">填寫</span>
+              </span>
+              <input type="text" id="inputShopAddress" class="input-prominent" placeholder="例如 高雄市新興區...">
+            </div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 2. 上方獨立輸入區：【新聞標題】（位於小標、地名標下方，主播稿頭上方） -->
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">
+              2. 【新聞標題】
+              <span class="role-badge badge-input">填寫</span>
+            </h2>
+            <span id="titlesSummary" class="card-meta">共 3 則標題 · 與下方破口自動連動</span>
+          </div>
+          <button type="button" id="btnAddTitleTop" class="btn btn-primary btn-sm">＋ 新增標題</button>
+        </div>
+
+        <p class="help-text" style="margin: 0 0 10px 0;">
+          在此集中輸入各段新聞標題（預設 3 則，可手動加減與排序）；下方【內文】各破口會自動唯讀代入對應標題，無需重複輸入。
+        </p>
+
+        <div id="titlesContainer" class="titles-list"></div>
+
+        <div class="segments-footer">
+          <button type="button" id="btnAddTitleBottom" class="btn btn-secondary">＋ 在最後新增一則標題（同步新增破口）</button>
+        </div>
+      </article>
+
+      <!-- 3. 【主播稿頭】獨立卡片（位於【新聞標題】下方、【內文】上方） -->
+      <article class="card">
+        <div class="card-header">
+          <span class="label-with-badge">
+            <h2 class="card-title">3. 【主播稿頭】</h2>
+            <span class="role-badge badge-input">填寫</span>
+          </span>
+          <span id="leadStats" class="counter-pill">0 字 · 約 0 秒</span>
+        </div>
+        <div class="form-group">
+          <textarea id="inputAnchorLead" class="input-prominent" rows="4" placeholder="請輸入主播播報稿頭內容..."></textarea>
+        </div>
+      </article>
+
+      <!-- 4. 【內文】新聞分段（破口）管理區 -->
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">4. 【內文】新聞分段（破口）</h2>
+            <span id="segmentsSummary" class="card-meta">共 3 段 · 內文 0 字 · 約 0 秒</span>
+          </div>
+          <button type="button" id="btnAddSegmentTop" class="btn btn-primary btn-sm">＋ 新增破口</button>
+        </div>
+
+        <p class="help-text" style="margin: 0 0 6px 0;">
+          破口上方灰色虛線條為「唯讀代入」對應標題僅供核對；實際稿單【內文】固定僅輸出「■標題N：」。
+        </p>
+
+        <div id="segmentsContainer" class="segments-list"></div>
+
+        <div class="segments-footer">
+          <button type="button" id="btnAddSegmentBottom" class="btn btn-secondary">＋ 在最後新增一段破口（同步新增標題）</button>
+        </div>
+      </article>
+
+      <!-- 5. 結尾台呼卡片 -->
+      <article class="card">
+        <div class="card-header">
+          <span class="label-with-badge">
+            <h2 class="card-title">5. 結尾台呼</h2>
+            <span id="signoffBadge" class="role-badge badge-auto">自動代入</span>
+          </span>
+          <label class="checkbox-label">
+            <input type="checkbox" id="chkAutoSignoff">
+            <span>自動依記者套用台呼模板</span>
+          </label>
+        </div>
+        <div class="form-group">
+          <div class="label-row">
+            <label for="inputSignoff">台呼內容（前綴由設定帶入：<span id="signoffPrefixPreview">■台呼：</span>）</label>
+          </div>
+          <input type="text" id="inputSignoff" class="is-readonly" placeholder="例如 記者 張世明 高雄報導">
+        </div>
+      </article>
+
+      <!-- 6. YouTube / 社群發佈卡片（預設關閉） -->
+      <article class="card">
+        <div class="card-header" style="margin-bottom: 0; border-bottom: none; padding-bottom: 0;">
+          <div>
+            <h2 class="card-title">6. YouTube／社群上架資訊</h2>
+            <span class="card-meta">預設關閉，開啟後才會納入輸出</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="chkEnableYt">
+            <span class="switch-slider"></span>
+            <span id="ytSwitchLabel">已關閉</span>
+          </label>
+        </div>
+
+        <div id="ytSectionBody" class="hidden" style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
+          <!-- (1) 【YT標題】： -->
+          <div class="form-group" style="margin-bottom: 14px;">
+            <div class="label-row">
+              <span class="label-with-badge">
+                <label for="inputYtTitle">【YT標題】：</label>
+                <span id="ytTitleBadge" class="role-badge badge-auto">自動代入</span>
+              </span>
+              <label class="checkbox-label">
+                <input type="checkbox" id="chkAutoYtTitle">
+                <span>自動代入（小標｜新聞標題1）</span>
+              </label>
+            </div>
+            <input type="text" id="inputYtTitle" class="is-readonly" placeholder="自動代入【小標】｜【新聞標題1】">
+          </div>
+
+          <!-- (2) 【YT說明】 -->
+          <div class="form-group" style="margin-bottom: 14px;">
+            <div class="label-row">
+              <span class="label-with-badge">
+                <label for="inputYtDescription">【YT說明】</label>
+                <span id="ytDescBadge" class="role-badge badge-auto">自動代入</span>
+              </span>
+              <div class="input-inline-group">
+                <label class="checkbox-label">
+                  <input type="checkbox" id="chkAutoYtDesc">
+                  <span>自動代入（主播稿頭＋空一行＋固定資訊）</span>
+                </label>
+                <button type="button" id="btnResetYtDesc" class="btn btn-secondary btn-xs">恢復自動代入</button>
+              </div>
+            </div>
+            <textarea id="inputYtDescription" class="is-readonly" rows="9" placeholder="自動代入【主播稿頭】＋空一行＋頻道固定資訊..."></textarea>
+          </div>
+
+          <!-- 關鍵字標籤 -->
+          <div class="form-group">
+            <div class="label-row">
+              <span class="label-with-badge">
+                <label for="inputYtKeywords">新聞關鍵字（空白、逗號或換行分隔，自動生成 #標籤 與 ,逗號標籤）</label>
+                <span class="role-badge badge-input">填寫</span>
+              </span>
+              <div class="input-inline-group">
+                <button type="button" id="btnAutoGenerateKeywords" class="btn btn-primary btn-xs">✨ 自動生成</button>
+                <span id="ytTagCounter" class="counter-pill">共 0 個標籤</span>
+              </div>
+            </div>
+            <textarea id="inputYtKeywords" class="input-prominent" rows="2" placeholder="例如：衛武營 萬聖節 大南瓜 陳其邁"></textarea>
+            <div class="input-inline-group" style="margin-top: 4px; flex-wrap: wrap; gap: 14px;">
+              <label class="checkbox-label">
+                <input type="checkbox" id="chkYtIncludeFixed">
+                <span>自動附帶頻道固定標籤（如 #港都新聞 #高雄都會台）</span>
+              </label>
+              <label class="checkbox-label">
+                <input type="checkbox" id="chkYtIncludeDateTag">
+                <span>自動附帶日期標籤（#民國年港都新聞）</span>
+              </label>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- 右欄：即時預覽與輸出區 -->
+    <aside class="preview-column">
+      <div class="card">
+        <div class="card-header" style="margin-bottom: 10px;">
+          <h2 class="card-title">即時預覽與輸出</h2>
+          <div class="preview-tabs">
+            <button type="button" id="tabPaper" class="tab-btn active">稿單排版預覽</button>
+            <button type="button" id="tabPlain" class="tab-btn">純文字檢視</button>
+          </div>
+        </div>
+
+        <div class="export-bar">
+          <button type="button" id="btnCopyScript" class="btn btn-primary">📋 複製新聞稿單</button>
+          <button type="button" id="btnExportDocx" class="btn btn-success">📄 匯出 Word (.docx)</button>
+          <button type="button" id="btnOpenSpellCheckBar" class="btn btn-secondary">🔍 錯字偵測</button>
+          <button type="button" id="btnCopyYtTitle" class="btn btn-secondary hidden">複製 YT 標題</button>
+          <button type="button" id="btnCopyYtDesc" class="btn btn-secondary hidden">複製 YT 說明</button>
+          <button type="button" id="btnCopyYtTags" class="btn btn-secondary hidden">複製 YT 標籤 (,)</button>
+          <button type="button" id="btnCopyAll" class="btn btn-secondary hidden">複製完整版 (含YT)</button>
+        </div>
+      </div>
+
+      <div class="preview-scroll">
+        <div id="paperPreview" class="a4-paper"></div>
+        <pre id="plainPreview" class="plain-preview-box hidden"></pre>
+      </div>
+    </aside>
+  </main>
+
+  <!-- 外觀與底圖設定 Modal -->
+  <div id="appearanceModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="appearanceModalTitle">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <h2 id="appearanceModalTitle">🎨 介面外觀與底圖設定</h2>
+        <button type="button" id="btnCloseAppearance" class="btn btn-secondary btn-sm">✕ 關閉</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="appearance-section">
+          <h3>1. 外觀模式</h3>
+          <div class="mode-pills">
+            <button type="button" id="appModeLight" class="mode-pill-btn">☀ 明亮模式</button>
+            <button type="button" id="appModeDark" class="mode-pill-btn">🌙 深色模式</button>
+            <button type="button" id="appModeCustom" class="mode-pill-btn">🎨 自訂顏色／圖片底圖</button>
+          </div>
+        </div>
+
+        <div id="customAppearancePanel" class="appearance-section">
+          <h3>2. 自訂配色與卡片透明度</h3>
+          <div class="preset-swatches">
+            <button type="button" class="swatch-btn" data-preset="classic">
+              <span class="swatch-dot" style="background: #14213d;"></span>港都經典藍
+            </button>
+            <button type="button" class="swatch-btn" data-preset="night">
+              <span class="swatch-dot" style="background: #0f172a;"></span>沉穩夜幕
+            </button>
+            <button type="button" class="swatch-btn" data-preset="forest">
+              <span class="swatch-dot" style="background: #14532d;"></span>護眼森林綠
+            </button>
+            <button type="button" class="swatch-btn" data-preset="warm">
+              <span class="swatch-dot" style="background: #78350f;"></span>溫潤暖灰
+            </button>
+          </div>
+
+          <div class="color-grid">
+            <div class="color-item">
+              <label for="appBgColor">介面底色</label>
+              <input type="color" id="appBgColor" value="#eef2f7">
+            </div>
+            <div class="color-item">
+              <label for="appNavyColor">頂欄主色</label>
+              <input type="color" id="appNavyColor" value="#14213d">
+            </div>
+            <div class="color-item">
+              <label for="appAccentColor">強調按鈕色</label>
+              <input type="color" id="appAccentColor" value="#2563eb">
+            </div>
+          </div>
+
+          <div class="form-grid" style="align-items: center;">
+            <div class="form-group">
+              <label for="appCardOpacity">卡片不透明度（<span id="appCardOpacityVal">92%</span>）</label>
+              <div class="range-row">
+                <input type="range" id="appCardOpacity" min="75" max="100" value="92">
+              </div>
+            </div>
+            <div class="form-group">
+              <span class="field-label">卡片底色風格</span>
+              <div class="input-inline-group">
+                <button type="button" id="appCardStyleLight" class="btn btn-secondary btn-sm">淺色玻璃</button>
+                <button type="button" id="appCardStyleDark" class="btn btn-secondary btn-sm">深色玻璃</button>
+              </div>
+            </div>
+          </div>
+
+          <h3 style="margin-top: 4px;">3. 自訂圖片底圖（僅存於本機瀏覽器）</h3>
+          <div class="input-inline-group" style="flex-wrap: wrap;">
+            <button type="button" id="btnUploadWallpaper" class="btn btn-primary btn-sm">🖼 選擇本機圖片</button>
+            <button type="button" id="btnRemoveWallpaper" class="btn btn-danger-outline btn-sm">移除底圖</button>
+            <span id="wallpaperStatus" class="help-text">尚未設定圖片底圖</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="appOverlayOpacity">底圖暗色遮罩（<span id="appOverlayOpacityVal">25%</span>）</label>
+              <div class="range-row">
+                <input type="range" id="appOverlayOpacity" min="0" max="80" value="25">
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="appWallpaperBlur">底圖模糊度（<span id="appWallpaperBlurVal">0px</span>）</label>
+              <div class="range-row">
+                <input type="range" id="appWallpaperBlur" min="0" max="12" value="0">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <div class="modal-footer-group">
+          <button type="button" id="btnResetAppearance" class="btn btn-danger-outline">恢復預設外觀</button>
+        </div>
+        <div class="modal-footer-group">
+          <button type="button" id="btnCancelAppearance" class="btn btn-secondary">取消</button>
+          <button type="button" id="btnSaveAppearance" class="btn btn-primary">套用並儲存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 個人設定 Modal -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h2 id="settingsModalTitle">⚙ 本機個人設定（JSON 設定檔）</h2>
+        <button type="button" id="btnCloseSettings" class="btn btn-secondary btn-sm">✕ 關閉</button>
+      </div>
+
+      <div class="modal-body">
+        <p class="help-text" style="margin: 0;">
+          設定儲存於本機瀏覽器中，每次開啟自動帶入。您也可以匯出成 <code>.json</code> 備份，或匯入預先建立的記者設定檔。
+        </p>
+
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="cfgStationHeader">稿單頁首標題</label>
+            <input type="text" id="cfgStationHeader">
+          </div>
+          <div class="form-group">
+            <label for="cfgStationTag">頻道標籤</label>
+            <input type="text" id="cfgStationTag">
+          </div>
+
+          <div class="form-group">
+            <label for="cfgDefaultReporter">預設採訪記者（本機自動帶入）</label>
+            <input type="text" id="cfgDefaultReporter" placeholder="例如 張世明">
+          </div>
+          <div class="form-group">
+            <label for="cfgBullet">段落項目符號</label>
+            <input type="text" id="cfgBullet" maxlength="4" placeholder="■">
+          </div>
+
+          <div class="form-group">
+            <label for="cfgSignoffPrefix">台呼前綴</label>
+            <input type="text" id="cfgSignoffPrefix" placeholder="例如 ■台呼：">
+          </div>
+          <div class="form-group">
+            <label for="cfgSignoffTemplate">台呼模板（使用 {reporter} 代表記者）</label>
+            <input type="text" id="cfgSignoffTemplate" placeholder="例如 記者 {reporter} 高雄報導">
+          </div>
+
+          <div class="form-group">
+            <label for="cfgTitleMax">單段標題字數上限提醒</label>
+            <input type="number" id="cfgTitleMax" min="5" max="60">
+          </div>
+          <div class="form-group">
+            <label for="cfgSubTitleMax">小標字數上限提醒</label>
+            <input type="number" id="cfgSubTitleMax" min="2" max="20">
+          </div>
+
+          <div class="form-group">
+            <label for="cfgDefaultSegments">新稿件預設破口段數</label>
+            <input type="number" id="cfgDefaultSegments" min="1" max="12">
+          </div>
+          <div class="form-group">
+            <label for="cfgSpeechRate">播報語速（字／秒，估算秒數用）</label>
+            <input type="number" id="cfgSpeechRate" min="2" max="8" step="0.1">
+          </div>
+
+          <div class="form-group full-span">
+            <label for="cfgGeminiApiKey">AI 錯字偵測 Gemini API Key（選填）</label>
+            <input type="text" id="cfgGeminiApiKey" placeholder="選填，離線偵測免填即可使用">
+          </div>
+
+          <div class="form-group full-span">
+            <label for="cfgReporterList">常用記者名單（以逗號或換行分隔）</label>
+            <textarea id="cfgReporterList" rows="2"></textarea>
+          </div>
+
+          <div class="form-group full-span">
+            <label for="cfgCustomTypoRules">自訂易錯字規則（選填，每行一組「錯字=>正字」）</label>
+            <textarea id="cfgCustomTypoRules" rows="2" placeholder="例如：高市附=>高市府"></textarea>
+          </div>
+
+          <div class="form-group full-span">
+            <label for="cfgYtFixedTags">YT 固定標籤（以逗號或換行分隔，免打 #）</label>
+            <input type="text" id="cfgYtFixedTags" placeholder="港都新聞, 高雄都會台">
+          </div>
+
+          <div class="form-group full-span">
+            <label for="cfgYtPromo">YT 說明固定頻道資訊（將自動接在主播稿頭空一行之後）</label>
+            <textarea id="cfgYtPromo" rows="6"></textarea>
+          </div>
+        </div>
+
+        <label class="checkbox-label">
+          <input type="checkbox" id="cfgApplyToCurrent" checked>
+          <span>儲存後同步套用至目前編輯中的稿件（記者、台呼與 YT 說明）</span>
+        </label>
+      </div>
+
+      <div class="modal-footer">
+        <div class="modal-footer-group">
+          <button type="button" id="btnImportConfig" class="btn btn-secondary">匯入設定 (.json)</button>
+          <button type="button" id="btnExportConfig" class="btn btn-secondary">匯出設定 (.json)</button>
+          <button type="button" id="btnResetConfig" class="btn btn-danger-outline">恢復預設</button>
+        </div>
+        <div class="modal-footer-group">
+          <button type="button" id="btnCancelSettings" class="btn btn-secondary">取消</button>
+          <button type="button" id="btnSaveSettings" class="btn btn-primary">儲存並套用</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 錯字偵測 Modal -->
+  <div id="spellCheckModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="spellCheckModalTitle">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h2 id="spellCheckModalTitle">🔍 新聞稿錯字偵測與校對</h2>
+        <button type="button" id="btnCloseSpellCheck" class="btn btn-secondary btn-sm">✕ 關閉</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="spell-summary-bar">
+          <div class="input-inline-group" style="flex-wrap: wrap;">
+            <span id="spellCheckSummary" class="field-label">準備開始掃描整份稿單...</span>
+          </div>
+          <div class="input-inline-group" style="flex-wrap: wrap;">
+            <button type="button" id="btnRunOfflineSpell" class="btn btn-primary btn-sm">重新偵測（離線詞庫）</button>
+            <button type="button" id="btnRunAiSpell" class="btn btn-secondary btn-sm">✨ AI 深度校對</button>
+            <button type="button" id="btnApplyAllSpell" class="btn btn-success btn-sm">✓ 全部套用建議</button>
+          </div>
+        </div>
+
+        <p class="help-text" style="margin: 0;">
+          偵測範圍包含【小標】、【地名標】、【新聞標題】、【主播稿頭】、【內文破口 OS / SUPER / NS】及自訂規則；可逐筆選擇「套用建議」、「手動更改」或「略過」。
+        </p>
+
+        <div id="spellCheckList" class="spell-issue-list"></div>
+      </div>
+
+      <div class="modal-footer">
+        <span class="help-text">※ 修正結果會即時回寫編輯區並同步更新預覽</span>
+        <button type="button" id="btnDoneSpellCheck" class="btn btn-primary">完成並關閉</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 機關首長、人事 Modal -->
+  <div id="officialsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="officialsModalTitle">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <h2 id="officialsModalTitle">🏛 高雄市政府機關首長、議員、里長與人事名錄</h2>
+        <button type="button" id="btnCloseOfficials" class="btn btn-secondary btn-sm">✕ 關閉</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- 權限控制列 -->
+        <div class="officials-auth-bar">
+          <div class="input-inline-group" style="flex-wrap: wrap;">
+            <span id="officialsAuthBadge" class="role-badge badge-auto">一般檢視模式（唯讀）</span>
+            <span class="help-text">記者在「SUPER 受訪者」輸入機關、職稱、選區或姓氏關鍵字時，會自動跳出此名單供挑選</span>
+          </div>
+          <div class="input-inline-group">
+            <button type="button" id="btnToggleAdminLogin" class="btn btn-primary btn-sm">🔒 管理員登入修改</button>
+            <button type="button" id="btnChangeAdminPwd" class="btn btn-secondary btn-sm hidden">變更密碼</button>
+            <button type="button" id="btnLockAdmin" class="btn btn-danger-outline btn-sm hidden">鎖定離開管理</button>
+          </div>
+        </div>
+
+        <!-- 管理員登入表單 -->
+        <div id="adminLoginPanel" class="appearance-section hidden">
+          <h3>管理員權限驗證</h3>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="inputAdminName">操作管理員姓名（寫入異動 Log）</label>
+              <input type="text" id="inputAdminName" placeholder="例如 編輯主管">
+            </div>
+            <div class="form-group">
+              <label for="inputAdminPassword">管理員密碼（預設：admin1234）</label>
+              <input type="text" id="inputAdminPassword" placeholder="請輸入管理員密碼" style="-webkit-text-security: disc;">
+            </div>
+          </div>
+          <div class="input-inline-group">
+            <button type="button" id="btnConfirmAdminLogin" class="btn btn-primary btn-sm">確認解鎖</button>
+            <button type="button" id="btnCancelAdminLogin" class="btn btn-secondary btn-sm">取消</button>
+          </div>
+        </div>
+
+        <!-- 變更管理員密碼表單 -->
+        <div id="adminPwdChangePanel" class="appearance-section hidden">
+          <h3>變更管理員密碼</h3>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="inputOldAdminPwd">原密碼</label>
+              <input type="text" id="inputOldAdminPwd" style="-webkit-text-security: disc;">
+            </div>
+            <div class="form-group">
+              <label for="inputNewAdminPwd">新密碼（至少 4 碼）</label>
+              <input type="text" id="inputNewAdminPwd" style="-webkit-text-security: disc;">
+            </div>
+          </div>
+          <div class="input-inline-group">
+            <button type="button" id="btnConfirmChangePwd" class="btn btn-primary btn-sm">確認變更</button>
+            <button type="button" id="btnCancelChangePwd" class="btn btn-secondary btn-sm">取消</button>
+          </div>
+        </div>
+
+        <!-- 頁籤切換 -->
+        <div class="modal-tabs">
+          <button type="button" id="tabOfficialsDir" class="tab-btn active">首長與人事名錄</button>
+          <button type="button" id="tabOfficialsLog" class="tab-btn">異動記錄 (Log)</button>
+        </div>
+
+        <!-- 頁籤 1：名錄檢視與管理 -->
+        <div id="officialsDirPanel" style="display: flex; flex-direction: column; gap: 10px;">
+          <div class="officials-filter-row">
+            <input type="text" id="inputOfficialsSearch" placeholder="搜尋機關、頭銜、姓名或關鍵字（如 教育、交通、陳其邁...）">
+            <select id="selectOfficialsCategory">
+              <option value="">全部分類</option>
+              <option value="市府高層">市府高層</option>
+              <option value="局處首長">局處首長</option>
+              <option value="委員會與其他">委員會與其他</option>
+              <option value="市議員">市議員</option>
+              <option value="里長">里長</option>
+              <option value="機關人員">機關人員</option>
+            </select>
+          </div>
+
+          <div id="officialsAdminActions" class="input-inline-group hidden" style="flex-wrap: wrap;">
+            <button type="button" id="btnShowAddOfficial" class="btn btn-success btn-sm">＋ 新增首長／人員</button>
+            <button type="button" id="btnImportOfficials" class="btn btn-secondary btn-sm">匯入名單 (.json)</button>
+            <button type="button" id="btnExportOfficials" class="btn btn-secondary btn-sm">匯出名單 (.json)</button>
+            <button type="button" id="btnResetOfficials" class="btn btn-danger-outline btn-sm">恢復預設名單</button>
+          </div>
+
+          <!-- 新增 / 編輯表單（僅管理員可見） -->
+          <div id="officialFormPanel" class="appearance-section hidden">
+            <h3 id="officialFormTitle">新增機關人員</h3>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="inputOffCategory">分類</label>
+                <select id="inputOffCategory">
+                  <option value="市府高層">市府高層</option>
+                  <option value="局處首長" selected>局處首長</option>
+                  <option value="委員會與其他">委員會與其他</option>
+                  <option value="市議員">市議員</option>
+                  <option value="里長">里長</option>
+                  <option value="機關人員">機關人員</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="inputOffAgency">機關名稱</label>
+                <input type="text" id="inputOffAgency" placeholder="例如 教育局">
+              </div>
+              <div class="form-group">
+                <label for="inputOffTitle">播報用頭銜（帶入 SUPER 頭銜欄）</label>
+                <input type="text" id="inputOffTitle" placeholder="例如 高市府教育局長">
+              </div>
+              <div class="form-group">
+                <label for="inputOffName">姓名</label>
+                <input type="text" id="inputOffName" placeholder="例如 吳立森">
+              </div>
+              <div class="form-group">
+                <label for="inputOffKeywords">搜尋關鍵字（空白分隔）</label>
+                <input type="text" id="inputOffKeywords" placeholder="例如 教育 學校 學生">
+              </div>
+              <div class="form-group">
+                <label for="inputOffNote">備註</label>
+                <input type="text" id="inputOffNote" placeholder="例如 局長 / 代理局長">
+              </div>
+            </div>
+            <div class="input-inline-group">
+              <button type="button" id="btnSaveOfficial" class="btn btn-primary btn-sm">儲存並寫入 Log</button>
+              <button type="button" id="btnCancelOfficialForm" class="btn btn-secondary btn-sm">取消</button>
+            </div>
+          </div>
+
+          <div class="officials-table-wrap">
+            <table class="officials-table">
+              <thead>
+                <tr>
+                  <th>分類</th>
+                  <th>機關</th>
+                  <th>SUPER 頭銜</th>
+                  <th>姓名</th>
+                  <th>備註</th>
+                  <th style="width: 140px;">操作</th>
+                </tr>
+              </thead>
+              <tbody id="officialsTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 頁籤 2：異動 Log -->
+        <div id="officialsLogPanel" class="hidden" style="display: flex; flex-direction: column; gap: 10px;">
+          <div class="officials-auth-bar">
+            <div class="input-inline-group" style="flex-wrap: wrap;">
+              <button type="button" id="btnBindLogFile" class="btn btn-primary btn-sm">📂 綁定本機 .log 記錄檔</button>
+              <span id="logFileStatus" class="help-text">目前儲存於瀏覽器內建 Log，也可綁定硬碟檔案自動寫入或手動下載</span>
+            </div>
+            <div class="input-inline-group">
+              <button type="button" id="btnDownloadLogTxt" class="btn btn-secondary btn-sm">下載記錄檔 (.log)</button>
+              <button type="button" id="btnDownloadLogJson" class="btn btn-secondary btn-sm">下載記錄 (.json)</button>
+            </div>
+          </div>
+          <div id="officialsLogList" class="log-entry-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="default-config.js"></script>
+  <script src="officials-data.js"></script>
+  <script src="spell-checker.js"></script>
+  <script src="docx-exporter.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
