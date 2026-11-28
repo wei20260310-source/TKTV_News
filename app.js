@@ -1,6 +1,7 @@
 (function () {
   "use strict";
 
+  const APP_VERSION = "v261128.1";
   const CONFIG_STORAGE_KEY = "gangdu_news_config_v1";
   const DRAFT_STORAGE_KEY = "gangdu_news_draft_v1";
   const APPEARANCE_STORAGE_KEY = "gangdu_news_appearance_v1";
@@ -3284,6 +3285,10 @@
   }
 
   // ---------- Bootstrap ----------
+
+  const versionBadgeEl = document.getElementById("appVersionBadge");
+  if (versionBadgeEl) versionBadgeEl.textContent = APP_VERSION;
+  document.title = `【港都新聞】主播稿輸出系統 (${APP_VERSION})`;
 
   applyAppearance(appearance);
   populateDatalists();

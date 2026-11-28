@@ -197,6 +197,18 @@ select {
   color: #d8e4ff;
 }
 
+.version-badge {
+  font-size: 12px;
+  font-weight: 700;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(59, 130, 246, 0.28);
+  border: 1px solid rgba(147, 197, 253, 0.5);
+  color: #ffffff;
+  letter-spacing: 0.4px;
+}
+
 .topbar-actions {
   display: flex;
   flex-wrap: wrap;
