@@ -294,6 +294,13 @@
         lineTwips
       })
     );
+    paragraphs.push(
+      makeParagraph([makeRun("▓字數0：１２３４５６７８９ １２３４５６７８９", { bold: false })], {
+        spacingBefore: 0,
+        spacingAfter: 40,
+        lineTwips
+      })
+    );
     (model.segments || []).forEach((seg, idx) => {
       paragraphs.push(
         makeParagraph(

@@ -61,6 +61,8 @@
   "speechRateCharsPerSec": 4.0,
   "defaultSegmentCount": 3,
   "wordLineSpacing": 1.0,
+  "osBoxAutoResize": true,
+  "osBoxRows": 5,
   "customTypoRules": "",
   "geminiApiKey": "",
   "ytChannelPromo": "一起來關心高雄最新消息喔\n快來訂閱高雄都會台YT按小鈴鐺!\nhttps://www.youtube.com/channel/UC3EXlNYqWlli5IjgWHMbQRA\n\n更多精彩的新聞請見：\n中嘉新聞網(高雄)\nhttps://news.homeplus.net.tw/localnews/13\n\n高雄都會台ch4-FB\nhttps://www.facebook.com/ch4TKTV\n\n或是晚間6點敬請鎖定高雄都會台第4頻道~\nDISCLAIMER: This is NOT a sponsored video! Some of the links are affiliated.",

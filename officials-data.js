@@ -7,7 +7,7 @@
     { id: "kcg-02", category: "市府高層", agency: "高雄市政府", title: "高雄市副市長", name: "林欽榮", keywords: "副市長 工務 都發 工程", note: "副市長" },
     { id: "kcg-03", category: "市府高層", agency: "高雄市政府", title: "高雄市副市長", name: "羅達生", keywords: "副市長 經發 智慧城市", note: "副市長" },
     { id: "kcg-04", category: "市府高層", agency: "高雄市政府", title: "高雄市副市長", name: "李懷仁", keywords: "副市長 數位 行政", note: "副市長" },
-    { id: "kcg-05", category: "市府高層", agency: "高雄市政府", title: "高市府秘書長", name: "王啓川", keywords: "秘書長 王啟川", note: "秘書長" },
+    { id: "kcg-05", category: "市府高層", agency: "高雄市政府", title: "高市府秘書長", name: "王啟川", keywords: "秘書長 王啓川", note: "秘書長" },
     { id: "kcg-06", category: "市府高層", agency: "高雄市政府", title: "高市府副秘書長", name: "王宏榮", keywords: "副秘書長", note: "副秘書長" },
     { id: "kcg-07", category: "市府高層", agency: "高雄市政府", title: "高市府副秘書長", name: "張家興", keywords: "副秘書長", note: "副秘書長" },
 
@@ -17,7 +17,7 @@
     { id: "kcg-10", category: "局處首長", agency: "教育局", title: "高市府教育局長", name: "吳立森", keywords: "教育 學校 國中小 學生", note: "局長" },
     { id: "kcg-11", category: "局處首長", agency: "經濟發展局", title: "高市府經發局長", name: "廖泰翔", keywords: "經發 經濟 招商 商圈 夜市", note: "局長" },
     { id: "kcg-12", category: "局處首長", agency: "工務局", title: "高市府工務局長", name: "楊欽富", keywords: "工務 道工 公園 建築 養工", note: "局長" },
-    { id: "kcg-13", category: "局處首長", agency: "水利局", title: "高市府水利局代理局長", name: "蔡易勳", keywords: "水利 治水 滯洪池 排水 污水", note: "代理局長" },
+    { id: "kcg-13", category: "局處首長", agency: "水利局", title: "高市府水利局代理局長", name: "蔡易勳", keywords: "水利 治水 滯洪池 排水 污水 蔡易勲", note: "代理局長" },
     { id: "kcg-14", category: "局處首長", agency: "農業局", title: "高市府農業局長", name: "姚志旺", keywords: "農業 農產 農會 果菜", note: "局長" },
     { id: "kcg-15", category: "局處首長", agency: "海洋局", title: "高市府海洋局代理局長", name: "石慶豐", keywords: "海洋 漁業 漁港 遊艇", note: "代理局長" },
     { id: "kcg-16", category: "局處首長", agency: "觀光局", title: "高市府觀光局長", name: "高閔琳", keywords: "觀光 旅遊 旅宿 景點 燈會", note: "局長" },
@@ -45,7 +45,8 @@
     // 委員會與其他機關人員
     { id: "kcg-37", category: "委員會與其他", agency: "研究發展考核委員會", title: "高市府研考會主委", name: "陳博洲", keywords: "研考 1999 民調", note: "主委" },
     { id: "kcg-38", category: "委員會與其他", agency: "客家事務委員會", title: "高市府客委會主委", name: "楊瑞霞", keywords: "客委 客家 美濃", note: "主委" },
-    { id: "kcg-39", category: "委員會與其他", agency: "原住民事務委員會", title: "高市府原民會主委", name: "阿布斯", keywords: "原民 原住民 洪羽珊 那瑪夏 桃源 茂林", note: "主委" },
+    { id: "kcg-39", category: "委員會與其他", agency: "原住民事務委員會", title: "高市府原民會主委", name: "洪羽珊", keywords: "原民 原住民 阿布斯 那瑪夏 桃源 茂林", note: "主委" },
+    { id: "kcg-41", category: "委員會與其他", agency: "高雄市立空中大學", title: "高雄市立空中大學校長", name: "陳月端", keywords: "空大 空中大學 校長", note: "校長" },
     { id: "kcg-40", category: "機關人員", agency: "行政暨國際處消保室", title: "高市府行政暨國際處主任消保官", name: "殷茂乾", keywords: "消保官 消保 消費糾紛", note: "主任消保官" },
 
     // 高雄市議會 第4屆議員（含議長、副議長與第1~15選區現任議員）

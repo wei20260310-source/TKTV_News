@@ -512,6 +512,21 @@ textarea.input-prominent {
   line-height: 1.62;
 }
 
+textarea.os-textarea {
+  min-height: 0;
+  line-height: 1.62;
+}
+
+textarea.os-textarea-auto {
+  overflow-y: hidden;
+  resize: none;
+}
+
+textarea.os-textarea-fixed {
+  overflow-y: auto;
+  resize: vertical;
+}
+
 /* Readonly / Auto-filled State */
 .is-readonly {
   font-size: 12.5px !important;
@@ -1431,6 +1446,60 @@ select:focus {
   color: var(--text-muted);
   margin-bottom: 3px;
   font-weight: 700;
+}
+
+/* Sync Diff List */
+.sync-diff-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.sync-diff-item {
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--warn);
+  border-radius: 7px;
+  padding: 8px 10px;
+  background: var(--card-solid);
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.sync-diff-item.is-added {
+  border-left-color: var(--success);
+}
+
+.sync-diff-item input[type="checkbox"] {
+  margin-top: 3px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+
+.sync-diff-before {
+  color: var(--danger);
+  text-decoration: line-through;
+}
+
+.sync-diff-after {
+  color: var(--success);
+  font-weight: 700;
+}
+
+.sync-confirm-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn);
 }
 
 /* Toast */

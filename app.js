@@ -7,6 +7,7 @@
   const OFFICIALS_STORAGE_KEY = "gangdu_news_officials_v1";
   const OFFICIALS_LOG_STORAGE_KEY = "gangdu_news_officials_log_v1";
   const ADMIN_PWD_STORAGE_KEY = "gangdu_news_admin_pwd_v1";
+  const OFFICIALS_KPD_MIGRATION_KEY = "gangdu_news_officials_kpd_v1";
   const DEFAULT_ADMIN_PWD = "admin1234";
 
   const DEFAULT_APPEARANCE = {
@@ -56,6 +57,7 @@
   let adminSession = { unlocked: false, name: "" };
   let editingOfficialId = null;
   let logFileHandle = null;
+  let syncState = { diffs: [], selectedIds: new Set() };
   let spellState = { issues: [], fields: [], sourceLabel: "離線詞庫" };
   let tempAppearance = null;
   let activePreviewTab = "paper"; // "paper" | "plain"
@@ -81,6 +83,8 @@
     merged.speechRateCharsPerSec = Math.max(1, Number(merged.speechRateCharsPerSec) || base.speechRateCharsPerSec);
     merged.defaultSegmentCount = Math.min(12, Math.max(1, Number(merged.defaultSegmentCount) || base.defaultSegmentCount));
     merged.wordLineSpacing = Math.max(0.8, Math.min(3.0, Number(merged.wordLineSpacing) || base.wordLineSpacing || 1.0));
+    merged.osBoxAutoResize = merged.osBoxAutoResize !== false;
+    merged.osBoxRows = Math.min(20, Math.max(2, Number(merged.osBoxRows) || base.osBoxRows || 5));
     merged.customTypoRules = String(merged.customTypoRules || "");
     merged.geminiApiKey = String(merged.geminiApiKey || "");
     merged.ytIncludeDateTag = Boolean(merged.ytIncludeDateTag);
@@ -297,7 +301,7 @@
       segments,
       autoSignoff: true,
       signoffText: formatSignoff(cfg.signoffTemplate, reporter),
-      enableYt: false,
+      enableYt: true,
       autoYtTitle: true,
       ytTitleCustom: "",
       autoYtDesc: true,
@@ -332,7 +336,7 @@
     }
     merged.showShopInfo = Boolean(merged.showShopInfo);
     merged.autoSignoff = merged.autoSignoff !== false;
-    merged.enableYt = Boolean(merged.enableYt);
+    merged.enableYt = true;
     merged.autoYtTitle = merged.autoYtTitle !== false;
     merged.autoYtDesc = merged.autoYtDesc !== false;
     merged.ytIncludeFixed = merged.ytIncludeFixed !== false;
@@ -430,7 +434,7 @@
       signoffText: currentDraft.autoSignoff
         ? formatSignoff(cfg.signoffTemplate, currentDraft.reporter)
         : String(currentDraft.signoffText || "").trim(),
-      enableYt: Boolean(currentDraft.enableYt),
+      enableYt: true,
       ytTitle,
       ytDescription,
       ytHashtags: dedupedHashtags,
@@ -456,6 +460,7 @@
     }
 
     lines.push("【新聞標題】");
+    lines.push("▓字數0：１２３４５６７８９ １２３４５６７８９");
     model.segments.forEach((seg, idx) => {
       lines.push(`${bullet}標題${idx + 1}：${seg.title}`);
     });
@@ -595,6 +600,7 @@
     btnDateTomorrow: document.getElementById("btnDateTomorrow"),
     inputReporter: document.getElementById("inputReporter"),
     reporterChips: document.getElementById("reporterChips"),
+    estDurationDisplay: document.getElementById("estDurationDisplay"),
     inputSubTitle: document.getElementById("inputSubTitle"),
     subTitleCounter: document.getElementById("subTitleCounter"),
     inputDistrict: document.getElementById("inputDistrict"),
@@ -621,8 +627,6 @@
     signoffPrefixPreview: document.getElementById("signoffPrefixPreview"),
     inputSignoff: document.getElementById("inputSignoff"),
 
-    chkEnableYt: document.getElementById("chkEnableYt"),
-    ytSwitchLabel: document.getElementById("ytSwitchLabel"),
     ytSectionBody: document.getElementById("ytSectionBody"),
     chkAutoYtTitle: document.getElementById("chkAutoYtTitle"),
     ytTitleBadge: document.getElementById("ytTitleBadge"),
@@ -722,6 +726,22 @@
     inputOfficialsSearch: document.getElementById("inputOfficialsSearch"),
     selectOfficialsCategory: document.getElementById("selectOfficialsCategory"),
     officialsAdminActions: document.getElementById("officialsAdminActions"),
+    btnSyncOfficials: document.getElementById("btnSyncOfficials"),
+    officialsSyncPanel: document.getElementById("officialsSyncPanel"),
+    btnCloseSyncPanel: document.getElementById("btnCloseSyncPanel"),
+    btnRunSyncCheck: document.getElementById("btnRunSyncCheck"),
+    kcgKpdHelperBox: document.getElementById("kcgKpdHelperBox"),
+    btnKcgPasteClipboard: document.getElementById("btnKcgPasteClipboard"),
+    btnKcgImportHtml: document.getElementById("btnKcgImportHtml"),
+    fileKcgHtml: document.getElementById("fileKcgHtml"),
+    inputKcgPasteText: document.getElementById("inputKcgPasteText"),
+    btnKcgParsePasted: document.getElementById("btnKcgParsePasted"),
+    officialsSyncStatus: document.getElementById("officialsSyncStatus"),
+    officialsSyncDiffList: document.getElementById("officialsSyncDiffList"),
+    officialsSyncConfirmBar: document.getElementById("officialsSyncConfirmBar"),
+    officialsSyncQuestion: document.getElementById("officialsSyncQuestion"),
+    btnConfirmSyncApply: document.getElementById("btnConfirmSyncApply"),
+    btnCancelSync: document.getElementById("btnCancelSync"),
     btnShowAddOfficial: document.getElementById("btnShowAddOfficial"),
     btnImportOfficials: document.getElementById("btnImportOfficials"),
     btnExportOfficials: document.getElementById("btnExportOfficials"),
@@ -982,6 +1002,30 @@
     });
   }
 
+  function applyOsTextareaSizing(ta) {
+    if (!ta) return;
+    const rows = Math.min(20, Math.max(2, Number(config.osBoxRows) || 5));
+    const auto = config.osBoxAutoResize !== false;
+    ta.rows = rows;
+    ta.classList.toggle("os-textarea-auto", auto);
+    ta.classList.toggle("os-textarea-fixed", !auto);
+    if (auto) {
+      ta.style.height = "auto";
+      ta.style.height = `${ta.scrollHeight}px`;
+    } else {
+      ta.style.height = "";
+    }
+  }
+
+  function formatDurationText(seconds, osChars) {
+    if (seconds >= 60) {
+      const mins = Math.floor(seconds / 60);
+      const rem = seconds % 60;
+      return `約 ${mins} 分 ${rem} 秒（共 ${seconds} 秒 · OS ${osChars} 字）`;
+    }
+    return `約 ${seconds} 秒（OS ${osChars} 字）`;
+  }
+
   function renderSegments() {
     els.segmentsContainer.innerHTML = "";
     const bullet = config.bulletSymbol || "■";
@@ -1137,8 +1181,8 @@
 
         if (block.type === "os") {
           const ta = document.createElement("textarea");
-          ta.className = "input-prominent";
-          ta.rows = 3;
+          ta.className = "input-prominent os-textarea";
+          ta.rows = Math.min(20, Math.max(2, Number(config.osBoxRows) || 5));
           ta.value = block.text || "";
           ta.placeholder = "請輸入該段新聞內文 (OS)...";
           const refreshOs = () => {
@@ -1149,6 +1193,7 @@
           refreshOs();
           ta.addEventListener("input", () => {
             block.text = ta.value;
+            applyOsTextareaSizing(ta);
             refreshOs();
             updateAllPreviewsAndCounters();
           });
@@ -1342,6 +1387,12 @@
       card.append(header, titleRef, blocksList, addRow);
       els.segmentsContainer.appendChild(card);
     });
+
+    requestAnimationFrame(() => {
+      els.segmentsContainer.querySelectorAll("textarea.os-textarea").forEach((ta) => {
+        applyOsTextareaSizing(ta);
+      });
+    });
   }
 
   function renderPaperPreview(model) {
@@ -1379,6 +1430,11 @@
     titlesHead.className = "a4-section-title";
     titlesHead.textContent = "【新聞標題】";
     container.appendChild(titlesHead);
+
+    const rulerLine = document.createElement("p");
+    rulerLine.className = "a4-line";
+    rulerLine.textContent = "▓字數0：１２３４５６７８９ １２３４５６７８９";
+    container.appendChild(rulerLine);
 
     model.segments.forEach((seg, idx) => {
       const p = document.createElement("p");
@@ -1522,19 +1578,11 @@
     });
     const totalOsSec = estimateSeconds(totalOsChars, config.speechRateCharsPerSec);
     els.segmentsSummary.textContent = `共 ${draft.segments.length} 段 · 內文 ${totalOsChars} 字 · 約 ${totalOsSec} 秒`;
+    if (els.estDurationDisplay) {
+      els.estDurationDisplay.value = formatDurationText(totalOsSec, totalOsChars);
+    }
 
     els.ytTagCounter.textContent = `共 ${model.ytHashtags.length} 個標籤`;
-  }
-
-  function updateYtVisibility() {
-    const enabled = Boolean(draft.enableYt);
-    els.chkEnableYt.checked = enabled;
-    els.ytSwitchLabel.textContent = enabled ? "已開啟" : "已關閉";
-    els.ytSectionBody.classList.toggle("hidden", !enabled);
-    els.btnCopyYtTitle.classList.toggle("hidden", !enabled);
-    els.btnCopyYtDesc.classList.toggle("hidden", !enabled);
-    els.btnCopyYtTags.classList.toggle("hidden", !enabled);
-    els.btnCopyAll.classList.toggle("hidden", !enabled);
   }
 
   function updateAllPreviewsAndCounters() {
@@ -1571,7 +1619,6 @@
     els.chkYtIncludeFixed.checked = Boolean(draft.ytIncludeFixed);
     els.chkYtIncludeDateTag.checked = Boolean(draft.ytIncludeDateTag);
 
-    updateYtVisibility();
     renderReporterChips();
     renderTitles();
     renderSegments();
@@ -1662,6 +1709,8 @@
     document.getElementById("cfgSubTitleMax").value = config.subTitleMaxChars || 6;
     document.getElementById("cfgDefaultSegments").value = config.defaultSegmentCount || 3;
     document.getElementById("cfgSpeechRate").value = config.speechRateCharsPerSec || 4.0;
+    document.getElementById("cfgOsBoxRows").value = config.osBoxRows || 5;
+    document.getElementById("cfgOsBoxAutoResize").checked = config.osBoxAutoResize !== false;
     document.getElementById("cfgGeminiApiKey").value = config.geminiApiKey || "";
     document.getElementById("cfgReporterList").value = (config.reporterList || []).join(", ");
     document.getElementById("cfgCustomTypoRules").value = config.customTypoRules || "";
@@ -1693,6 +1742,8 @@
       subTitleMaxChars: Number(document.getElementById("cfgSubTitleMax").value) || 6,
       defaultSegmentCount: Number(document.getElementById("cfgDefaultSegments").value) || 3,
       speechRateCharsPerSec: Number(document.getElementById("cfgSpeechRate").value) || 4.0,
+      osBoxRows: Number(document.getElementById("cfgOsBoxRows").value) || 5,
+      osBoxAutoResize: document.getElementById("cfgOsBoxAutoResize").checked,
       geminiApiKey: document.getElementById("cfgGeminiApiKey").value.trim(),
       reporterList: splitNames(document.getElementById("cfgReporterList").value),
       customTypoRules: document.getElementById("cfgCustomTypoRules").value,
@@ -1726,11 +1777,22 @@
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length) {
+          let list = parsed;
+          if (localStorage.getItem(OFFICIALS_KPD_MIGRATION_KEY) !== "done") {
+            const headCategories = new Set(["市府高層", "局處首長", "委員會與其他"]);
+            const authoritativeHeads = defaults.filter((d) => headCategories.has(d.category));
+            const nonHeadEntries = list.filter(
+              (o) => o && !headCategories.has(o.category) && !(o.id === "kcg-41" && o.name === "康裕成")
+            );
+            list = [...authoritativeHeads, ...nonHeadEntries];
+            saveOfficialsToStorage(list);
+            localStorage.setItem(OFFICIALS_KPD_MIGRATION_KEY, "done");
+          }
           // 若舊版快取尚未包含議員或里長，自動補齊預設議員與里長並移除舊版重複的 kcg-41 康裕成
-          const hasCouncilor = parsed.some((o) => o && o.category === "市議員");
-          const hasVillage = parsed.some((o) => o && o.category === "里長");
+          const hasCouncilor = list.some((o) => o && o.category === "市議員");
+          const hasVillage = list.some((o) => o && o.category === "里長");
           if (!hasCouncilor || !hasVillage) {
-            const cleaned = parsed.filter((o) => !(o && o.id === "kcg-41" && o.name === "康裕成"));
+            const cleaned = list.filter((o) => !(o && o.id === "kcg-41" && o.name === "康裕成"));
             const existingIds = new Set(cleaned.map((o) => o && o.id));
             defaults.forEach((d) => {
               if ((d.category === "市議員" || d.category === "里長") && !existingIds.has(d.id)) {
@@ -1740,9 +1802,14 @@
             saveOfficialsToStorage(cleaned);
             return cleaned;
           }
-          return parsed;
+          return list;
         }
       }
+    } catch (e) {
+      // ignore
+    }
+    try {
+      localStorage.setItem(OFFICIALS_KPD_MIGRATION_KEY, "done");
     } catch (e) {
       // ignore
     }
@@ -1865,6 +1932,122 @@
     if (!isUnlocked) {
       els.officialFormPanel.classList.add("hidden");
       els.adminPwdChangePanel.classList.add("hidden");
+      els.officialsSyncPanel.classList.add("hidden");
+    }
+  }
+
+  function renderSyncDiffList() {
+    const diffs = syncState.diffs || [];
+    els.officialsSyncDiffList.innerHTML = "";
+    if (!diffs.length) {
+      els.officialsSyncConfirmBar.classList.add("hidden");
+      return;
+    }
+
+    diffs.forEach((diff) => {
+      const row = document.createElement("label");
+      row.className = `sync-diff-item${diff.type === "added" ? " is-added" : ""}`;
+
+      const chk = document.createElement("input");
+      chk.type = "checkbox";
+      chk.checked = syncState.selectedIds.has(diff.diffId);
+      chk.addEventListener("change", () => {
+        if (chk.checked) syncState.selectedIds.add(diff.diffId);
+        else syncState.selectedIds.delete(diff.diffId);
+        els.officialsSyncQuestion.textContent = `已勾選 ${syncState.selectedIds.size} / ${diffs.length} 筆異動，是否更新覆蓋現有名單？`;
+        els.btnConfirmSyncApply.disabled = syncState.selectedIds.size === 0;
+      });
+
+      const body = document.createElement("div");
+      body.style.flex = "1";
+
+      const head = document.createElement("div");
+      head.style.fontWeight = "700";
+      head.textContent =
+        diff.type === "changed"
+          ? `【人員異動】${diff.after.category} · ${diff.after.agency}`
+          : `【新增人員】${diff.after.category} · ${diff.after.agency}`;
+
+      const detail = document.createElement("div");
+      if (diff.type === "changed" && diff.before) {
+        const beforeSpan = document.createElement("span");
+        beforeSpan.className = "sync-diff-before";
+        beforeSpan.textContent = `${diff.before.title} ${diff.before.name}`;
+
+        const arrow = document.createTextNode("  →  ");
+
+        const afterSpan = document.createElement("span");
+        afterSpan.className = "sync-diff-after";
+        afterSpan.textContent = `${diff.after.title} ${diff.after.name}`;
+
+        detail.append(beforeSpan, arrow, afterSpan);
+      } else {
+        const afterSpan = document.createElement("span");
+        afterSpan.className = "sync-diff-after";
+        afterSpan.textContent = `${diff.after.title} ${diff.after.name}`;
+        detail.appendChild(afterSpan);
+      }
+
+      body.append(head, detail);
+      row.append(chk, body);
+      els.officialsSyncDiffList.appendChild(row);
+    });
+
+    els.officialsSyncQuestion.textContent = `偵測到 ${diffs.length} 筆人員異動（已勾選 ${syncState.selectedIds.size} 筆），是否更新覆蓋現有名單？`;
+    els.btnConfirmSyncApply.disabled = syncState.selectedIds.size === 0;
+    els.officialsSyncConfirmBar.classList.remove("hidden");
+  }
+
+  function applyFetchedOfficialsForDiff(fetched, sourceLabel) {
+    const list = Array.isArray(fetched) ? fetched : [];
+    if (!list.length) {
+      els.officialsSyncStatus.textContent = `⚠ 未從${sourceLabel || "資料來源"}解析出有效首長名單，請確認內容格式是否正確。`;
+      showToast("未解析出有效名單", true);
+      return;
+    }
+    const diffRes = window.OfficialsUpdater.diffOfficialsLists(officials, list);
+    const allDiffs = [...diffRes.changed, ...diffRes.added];
+    syncState = {
+      diffs: allDiffs,
+      selectedIds: new Set(allDiffs.map((d) => d.diffId))
+    };
+
+    if (!allDiffs.length) {
+      els.officialsSyncStatus.textContent = `✓ 比對完成（${sourceLabel || "網路資料"}，共查核 ${diffRes.fetchedTotal} 筆）：目前名錄與最新資料一致，沒有人員異動。`;
+      renderSyncDiffList();
+      showToast("目前名單與最新資料一致，無異動");
+    } else {
+      els.officialsSyncStatus.textContent = `（${sourceLabel || "網路資料"}）共查核 ${diffRes.fetchedTotal} 筆資料：發現 ${diffRes.changed.length} 筆人員異動、${diffRes.added.length} 筆新增人員（另有 ${diffRes.unchangedCount} 筆相符）。`;
+      renderSyncDiffList();
+    }
+  }
+
+  async function runOfficialsOnlineSync() {
+    if (!window.OfficialsUpdater) {
+      showToast("線上比對模組尚未載入", true);
+      return;
+    }
+    syncState = { diffs: [], selectedIds: new Set() };
+    els.officialsSyncDiffList.innerHTML = "";
+    els.officialsSyncConfirmBar.classList.add("hidden");
+    els.btnRunSyncCheck.disabled = true;
+    els.officialsSyncStatus.textContent = "正在從高雄市政府人事處網頁抓取最新首長名單並比對中，請稍候...";
+
+    try {
+      const fetched = await window.OfficialsUpdater.fetchFromKcgPersonnel();
+      els.kcgKpdHelperBox.classList.add("hidden");
+      applyFetchedOfficialsForDiff(fetched, "高市府人事處官網");
+    } catch (err) {
+      if (err && err.code === "KCG_CORS_BLOCKED") {
+        els.kcgKpdHelperBox.classList.remove("hidden");
+        els.officialsSyncStatus.textContent =
+          "ℹ 因瀏覽器安全性限制，直接開啟 index.html (file://) 時無法直接跨網域讀取市府網頁；請依下方方式一（執行 .bat 一鍵抓取）或方式二（Ctrl+A / Ctrl+C 複製貼上）進行比對。";
+      } else {
+        els.officialsSyncStatus.textContent = `⚠ 線上抓取失敗：${err.message}`;
+        showToast(`線上比對失敗：${err.message}`, true);
+      }
+    } finally {
+      els.btnRunSyncCheck.disabled = false;
     }
   }
 
@@ -2239,7 +2422,7 @@
           ])
         ],
         autoSignoff: true,
-        enableYt: false,
+        enableYt: true,
         autoYtTitle: true,
         autoYtDesc: true,
         ytKeywords: "衛武營 萬聖節 大南瓜 親子活動 鳳山區",
@@ -2481,13 +2664,7 @@
       }
     });
 
-    // YT Section
-    els.chkEnableYt.addEventListener("change", () => {
-      draft.enableYt = els.chkEnableYt.checked;
-      updateYtVisibility();
-      updateAllPreviewsAndCounters();
-    });
-
+    // YT Section (always enabled)
     els.chkAutoYtTitle.addEventListener("change", () => {
       draft.autoYtTitle = els.chkAutoYtTitle.checked;
       if (!draft.autoYtTitle && !draft.ytTitleCustom) {
@@ -2750,6 +2927,92 @@
       els.inputOffNote.value = "";
       els.officialFormPanel.classList.remove("hidden");
       els.inputOffAgency.focus();
+    });
+
+    // Online Sync Events (Admin Only) - Locked to KCG Personnel Department (/Manager2/)
+    const runKcgPastedParse = (rawText, label) => {
+      if (!window.OfficialsUpdater) return;
+      const list = window.OfficialsUpdater.parseKcgPersonnelHtml(rawText);
+      applyFetchedOfficialsForDiff(list, label);
+    };
+
+    els.btnKcgPasteClipboard.addEventListener("click", async () => {
+      if (!navigator.clipboard || !navigator.clipboard.readText) {
+        showToast("目前瀏覽器不支援直接讀取剪貼簿，請手動 Ctrl+V 貼入下方輸入框後按解析", true);
+        els.inputKcgPasteText.focus();
+        return;
+      }
+      try {
+        const clipText = await navigator.clipboard.readText();
+        if (!clipText || !clipText.trim()) {
+          showToast("剪貼簿目前沒有文字內容，請先至人事處網頁按 Ctrl+A 再 Ctrl+C", true);
+          return;
+        }
+        els.inputKcgPasteText.value = clipText;
+        runKcgPastedParse(clipText, "高市府人事處剪貼簿內容");
+      } catch (err) {
+        showToast("無法讀取剪貼簿權限，請改用 Ctrl+V 貼至下方文字框再按解析", true);
+        els.inputKcgPasteText.focus();
+      }
+    });
+
+    els.btnKcgParsePasted.addEventListener("click", () => {
+      const text = els.inputKcgPasteText.value;
+      if (!text || !text.trim()) {
+        showToast("請先貼入高市府人事處網頁文字或 HTML 內容", true);
+        els.inputKcgPasteText.focus();
+        return;
+      }
+      runKcgPastedParse(text, "手動貼上之高市府人事處內容");
+    });
+
+    els.btnKcgImportHtml.addEventListener("click", () => {
+      els.fileKcgHtml.value = "";
+      els.fileKcgHtml.click();
+    });
+
+    els.fileKcgHtml.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        runKcgPastedParse(String(reader.result || ""), `匯入檔案 (${file.name})`);
+      };
+      reader.readAsText(file, "utf-8");
+    });
+
+    els.btnSyncOfficials.addEventListener("click", () => {
+      if (!adminSession.unlocked) return;
+      els.officialsSyncPanel.classList.remove("hidden");
+      runOfficialsOnlineSync();
+    });
+
+    els.btnRunSyncCheck.addEventListener("click", runOfficialsOnlineSync);
+
+    els.btnCloseSyncPanel.addEventListener("click", () => {
+      els.officialsSyncPanel.classList.add("hidden");
+    });
+
+    els.btnCancelSync.addEventListener("click", () => {
+      els.officialsSyncPanel.classList.add("hidden");
+    });
+
+    els.btnConfirmSyncApply.addEventListener("click", () => {
+      if (!adminSession.unlocked || !window.OfficialsUpdater) return;
+      const selectedDiffs = (syncState.diffs || []).filter((d) => syncState.selectedIds.has(d.diffId));
+      if (!selectedDiffs.length) {
+        showToast("請至少勾選一筆要更新的資料", true);
+        return;
+      }
+      const { nextList, logEntries } = window.OfficialsUpdater.applyOfficialDiffs(officials, selectedDiffs);
+      officials = nextList;
+      saveOfficialsToStorage(officials);
+      logEntries.forEach((le) => {
+        appendOfficialLog(le.action, le.target, le.detail);
+      });
+      renderOfficialsTable();
+      els.officialsSyncPanel.classList.add("hidden");
+      showToast(`已更新覆蓋 ${logEntries.length} 筆人員資料並寫入 Log`);
     });
 
     els.btnCancelOfficialForm.addEventListener("click", () => {

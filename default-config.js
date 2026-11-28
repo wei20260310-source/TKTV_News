@@ -64,6 +64,8 @@
     speechRateCharsPerSec: 4.0,
     defaultSegmentCount: 3,
     wordLineSpacing: 1.0,
+    osBoxAutoResize: true,
+    osBoxRows: 5,
     customTypoRules: "",
     geminiApiKey: "",
     ytChannelPromo: [

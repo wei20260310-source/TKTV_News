@@ -75,6 +75,17 @@
               <input type="text" id="inputReporter" placeholder="例如 張世明 或 洪俊傑 李品蓉">
               <div id="reporterChips" class="chips-row"></div>
             </div>
+
+            <div class="form-group full-span">
+              <div class="label-row">
+                <span class="label-with-badge">
+                  <label for="estDurationDisplay">【粗估片長(不含受訪內容)】</label>
+                  <span class="role-badge badge-auto">自動計算</span>
+                </span>
+                <span class="help-text">依各段破口 OS 內文總字數與設定語速即時估算（僅供參考，不印入稿單）</span>
+              </div>
+              <input type="text" id="estDurationDisplay" class="is-readonly" readonly value="約 0 秒（OS 0 字）">
+            </div>
           </div>
         </div>
 
@@ -210,21 +221,16 @@
         </div>
       </article>
 
-      <!-- 6. YouTube / 社群發佈卡片（預設關閉） -->
+      <!-- 6. YouTube / 社群發佈卡片（常駐開啟） -->
       <article class="card">
-        <div class="card-header" style="margin-bottom: 0; border-bottom: none; padding-bottom: 0;">
+        <div class="card-header">
           <div>
             <h2 class="card-title">6. YouTube／社群上架資訊</h2>
-            <span class="card-meta">預設關閉，開啟後才會納入輸出</span>
+            <span class="card-meta">自動代入標題與說明，隨時同步納入輸出</span>
           </div>
-          <label class="switch">
-            <input type="checkbox" id="chkEnableYt">
-            <span class="switch-slider"></span>
-            <span id="ytSwitchLabel">已關閉</span>
-          </label>
         </div>
 
-        <div id="ytSectionBody" class="hidden" style="margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);">
+        <div id="ytSectionBody">
           <!-- (1) 【YT標題】： -->
           <div class="form-group" style="margin-bottom: 14px;">
             <div class="label-row">
@@ -301,10 +307,10 @@
           <button type="button" id="btnCopyScript" class="btn btn-primary">📋 複製新聞稿單</button>
           <button type="button" id="btnExportDocx" class="btn btn-success">📄 匯出 Word (.docx)</button>
           <button type="button" id="btnOpenSpellCheckBar" class="btn btn-secondary">🔍 錯字偵測</button>
-          <button type="button" id="btnCopyYtTitle" class="btn btn-secondary hidden">複製 YT 標題</button>
-          <button type="button" id="btnCopyYtDesc" class="btn btn-secondary hidden">複製 YT 說明</button>
-          <button type="button" id="btnCopyYtTags" class="btn btn-secondary hidden">複製 YT 標籤 (,)</button>
-          <button type="button" id="btnCopyAll" class="btn btn-secondary hidden">複製完整版 (含YT)</button>
+          <button type="button" id="btnCopyYtTitle" class="btn btn-secondary">複製 YT 標題</button>
+          <button type="button" id="btnCopyYtDesc" class="btn btn-secondary">複製 YT 說明</button>
+          <button type="button" id="btnCopyYtTags" class="btn btn-secondary">複製 YT 標籤 (,)</button>
+          <button type="button" id="btnCopyAll" class="btn btn-secondary">複製完整版 (含YT)</button>
         </div>
       </div>
 
@@ -476,6 +482,18 @@
             <input type="number" id="cfgSpeechRate" min="2" max="8" step="0.1">
           </div>
 
+          <div class="form-group">
+            <label for="cfgOsBoxRows">OS 內文框行數（固定行數／自適應最小行數）</label>
+            <input type="number" id="cfgOsBoxRows" min="2" max="20">
+          </div>
+          <div class="form-group">
+            <span class="field-label">OS 內文框高度模式</span>
+            <label class="checkbox-label" style="padding: 8px 0;">
+              <input type="checkbox" id="cfgOsBoxAutoResize">
+              <span>依內容文字自動調整框高（取消勾選則固定行數）</span>
+            </label>
+          </div>
+
           <div class="form-group full-span">
             <label for="cfgGeminiApiKey">AI 錯字偵測 Gemini API Key（選填）</label>
             <input type="text" id="cfgGeminiApiKey" placeholder="選填，離線偵測免填即可使用">
@@ -638,10 +656,51 @@
           </div>
 
           <div id="officialsAdminActions" class="input-inline-group hidden" style="flex-wrap: wrap;">
+            <button type="button" id="btnSyncOfficials" class="btn btn-primary btn-sm">🔄 更新（線上比對）</button>
             <button type="button" id="btnShowAddOfficial" class="btn btn-success btn-sm">＋ 新增首長／人員</button>
             <button type="button" id="btnImportOfficials" class="btn btn-secondary btn-sm">匯入名單 (.json)</button>
             <button type="button" id="btnExportOfficials" class="btn btn-secondary btn-sm">匯出名單 (.json)</button>
             <button type="button" id="btnResetOfficials" class="btn btn-danger-outline btn-sm">恢復預設名單</button>
+          </div>
+
+          <!-- 線上比對與覆蓋確認面板（僅管理員點擊更新時展開） -->
+          <div id="officialsSyncPanel" class="appearance-section hidden">
+            <div class="label-row">
+              <h3 style="margin: 0;">🔄 線上人事名單比對更新</h3>
+              <button type="button" id="btnCloseSyncPanel" class="btn btn-secondary btn-xs">✕ 收合</button>
+            </div>
+            <div class="officials-filter-row" style="align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;">
+              <div class="input-inline-group" style="flex-wrap: wrap;">
+                <span class="role-badge badge-auto">官方資料來源</span>
+                <a href="https://kpdforum.kcg.gov.tw/Manager2/" target="_blank" rel="noopener noreferrer" style="font-weight: 700; text-decoration: underline;">高雄市政府人事處（kpdforum.kcg.gov.tw/Manager2/）</a>
+              </div>
+              <button type="button" id="btnRunSyncCheck" class="btn btn-primary btn-sm">🔄 重新抓取比對</button>
+            </div>
+            <div id="kcgKpdHelperBox" class="appearance-section hidden" style="margin: 6px 0; padding: 10px 12px;">
+              <p class="help-text" style="margin: 0 0 8px 0;">
+                <strong>方式一（推薦・一鍵自動抓取）：</strong>請改用資料夾內的 <code>啟動系統(支援一鍵抓取高市府人事處).bat</code> 開啟本系統，即可直接線上比對。<br>
+                <strong>方式二（直接貼上免切換）：</strong>點下方按鈕開啟人事處首長一覽表 → <code>Ctrl+A</code> 全選 → <code>Ctrl+C</code> 複製 → 點「從剪貼簿讀取並比對」。
+              </p>
+              <div class="input-inline-group" style="flex-wrap: wrap; margin-bottom: 6px;">
+                <a href="https://kpdforum.kcg.gov.tw/Manager2/Gov_Manager_Info.aspx" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-xs">🌐 開啟人事處首長一覽表</a>
+                <button type="button" id="btnKcgPasteClipboard" class="btn btn-success btn-xs">📋 從剪貼簿讀取並比對</button>
+                <button type="button" id="btnKcgImportHtml" class="btn btn-secondary btn-xs">📂 匯入另存網頁檔 (.html)</button>
+                <input type="file" id="fileKcgHtml" accept=".html,.htm,.aspx,.txt" class="hidden">
+              </div>
+              <textarea id="inputKcgPasteText" rows="3" style="width: 100%; font-size: 13px; margin-bottom: 6px;" placeholder="或直接 Ctrl+V 貼上複製的表格文字 / 網頁 HTML，再按右側「解析貼上內容並比對」..."></textarea>
+              <div class="label-row" style="justify-content: flex-end;">
+                <button type="button" id="btnKcgParsePasted" class="btn btn-primary btn-xs">🔍 解析貼上內容並比對</button>
+              </div>
+            </div>
+            <div id="officialsSyncStatus" class="help-text">請選擇資料來源並開始比對...</div>
+            <div id="officialsSyncDiffList" class="sync-diff-list"></div>
+            <div id="officialsSyncConfirmBar" class="sync-confirm-bar hidden">
+              <span id="officialsSyncQuestion" class="field-label">是否以勾選的網路最新資料更新覆蓋現有名單？</span>
+              <div class="input-inline-group">
+                <button type="button" id="btnConfirmSyncApply" class="btn btn-success btn-sm">✓ 確認更新覆蓋（並寫入 Log）</button>
+                <button type="button" id="btnCancelSync" class="btn btn-secondary btn-sm">取消</button>
+              </div>
+            </div>
           </div>
 
           <!-- 新增 / 編輯表單（僅管理員可見） -->
@@ -725,6 +784,7 @@
 
   <script src="default-config.js"></script>
   <script src="officials-data.js"></script>
+  <script src="officials-updater.js"></script>
   <script src="spell-checker.js"></script>
   <script src="docx-exporter.js"></script>
   <script src="app.js"></script>
