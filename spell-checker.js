@@ -528,6 +528,83 @@
     return false;
   }
 
+  const workingModelCache = new Map();
+  const STATIC_GEMINI_FALLBACKS = [
+    "gemini-3.8-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash"
+  ];
+
+  function pickBestGeminiModels(modelsArray) {
+    if (!Array.isArray(modelsArray)) return [];
+    const excludeRe = /embedding|imagen|veo|tts|audio|live|robotics|computer-use|aqa|bisect|gemma|deep-research/i;
+
+    const scoreModel = (id) => {
+      const vm = id.match(/^gemini-(\d+)(?:\.(\d+))?/i);
+      const major = vm ? parseInt(vm[1], 10) : 0;
+      const minor = vm && vm[2] ? parseInt(vm[2], 10) : 0;
+      let score = major * 1000 + minor * 100;
+      if (/flash-lite/i.test(id)) score += 40;
+      else if (/flash/i.test(id)) score += 60;
+      else if (/pro/i.test(id)) score += 30;
+      else score += 10;
+      if (/(?:preview|exp|experimental)/i.test(id)) score -= 5;
+      return score;
+    };
+
+    const candidates = [];
+    const seen = new Set();
+    for (const m of modelsArray) {
+      if (!m || typeof m !== "object") continue;
+      const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+      if (!methods.includes("generateContent")) continue;
+      const id = String(m.name || "").replace(/^models\//, "").trim();
+      if (!id || !/^gemini-/i.test(id) || excludeRe.test(id)) continue;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      candidates.push({ id, score: scoreModel(id) });
+    }
+
+    candidates.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+    return candidates.map((c) => c.id);
+  }
+
+  async function resolveGeminiCandidateModels(cleanKey) {
+    const ordered = [];
+    const pushUnique = (id) => {
+      if (id && !ordered.includes(id)) ordered.push(id);
+    };
+
+    const cached = workingModelCache.get(cleanKey);
+    if (cached) pushUnique(cached);
+
+    try {
+      const listUrl = `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(cleanKey)}`;
+      const listResp = await fetch(listUrl);
+      if (listResp.status === 400 || listResp.status === 401 || listResp.status === 403) {
+        const errText = await listResp.text();
+        let detail = errText.slice(0, 140);
+        try {
+          const ej = JSON.parse(errText);
+          if (ej?.error?.message) detail = ej.error.message;
+        } catch (e) {
+          // ignore
+        }
+        throw new Error(`Gemini API Key 無效或權限不足 (${listResp.status})：${detail}`);
+      }
+      if (listResp.ok) {
+        const listJson = await listResp.json();
+        pickBestGeminiModels(listJson && listJson.models).forEach(pushUnique);
+      }
+    } catch (err) {
+      if (err && /無效或權限不足/.test(err.message)) throw err;
+    }
+
+    STATIC_GEMINI_FALLBACKS.forEach(pushUnique);
+    return ordered;
+  }
+
   async function runAiSpellCheck(draft, apiKey) {
     const cleanKey = String(apiKey || "").trim();
     if (!cleanKey) {
@@ -552,25 +629,57 @@
       payloadText
     ].join("\n");
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(cleanKey)}`;
-    const resp = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: "application/json"
-        }
-      })
-    });
+    const candidates = await resolveGeminiCandidateModels(cleanKey);
+    const toTry = candidates.slice(0, 4);
+    let data = null;
+    let modelUsed = "";
+    let lastError = null;
 
-    if (!resp.ok) {
+    for (const model of toTry) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(cleanKey)}`;
+      const resp = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: "application/json"
+          }
+        })
+      });
+
+      if (resp.ok) {
+        data = await resp.json();
+        modelUsed = model;
+        workingModelCache.set(cleanKey, model);
+        break;
+      }
+
       const errText = await resp.text();
-      throw new Error(`AI 校對 API 呼叫失敗 (${resp.status})：${errText.slice(0, 120)}`);
+      let detail = errText.slice(0, 140);
+      try {
+        const ej = JSON.parse(errText);
+        if (ej?.error?.message) detail = ej.error.message;
+      } catch (e) {
+        // ignore
+      }
+
+      if (resp.status === 401 || resp.status === 403) {
+        throw new Error(`Gemini API Key 無效或權限不足 (${resp.status})：${detail}`);
+      }
+
+      lastError = new Error(`AI 校對 API 呼叫失敗 (${resp.status}, ${model})：${detail}`);
+      if (resp.status === 404 || resp.status === 400 || resp.status === 429 || resp.status === 503) {
+        continue;
+      }
+      throw lastError;
     }
 
-    const data = await resp.json();
+    if (!data) {
+      throw lastError || new Error("AI 校對 API 呼叫失敗：目前沒有可用的 Gemini 模型");
+    }
+
     const rawText =
       data &&
       data.candidates &&
@@ -580,11 +689,23 @@
       data.candidates[0].content.parts[0] &&
       data.candidates[0].content.parts[0].text;
 
+    let cleanedJson = String(rawText || "[]").trim();
+    cleanedJson = cleanedJson.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+
     let parsed = [];
     try {
-      parsed = JSON.parse(String(rawText || "[]"));
+      parsed = JSON.parse(cleanedJson || "[]");
     } catch (e) {
-      throw new Error("AI 回傳格式無法解析為 JSON");
+      const arrMatch = cleanedJson.match(/\[[\s\S]*\]/);
+      if (arrMatch) {
+        try {
+          parsed = JSON.parse(arrMatch[0]);
+        } catch (e2) {
+          throw new Error("AI 回傳格式無法解析為 JSON");
+        }
+      } else {
+        throw new Error("AI 回傳格式無法解析為 JSON");
+      }
     }
 
     const fieldMap = new Map(fields.map((f) => [f.id, f]));
@@ -613,7 +734,7 @@
       }
     }
 
-    return { issues, fields };
+    return { issues, fields, modelUsed };
   }
 
   // 3. 新聞關鍵字自動萃取詞庫與停用詞
@@ -805,6 +926,7 @@
     collectDraftFields,
     runOfflineSpellCheck,
     runAiSpellCheck,
+    pickBestGeminiModels,
     applyIssueFix,
     parseCustomRules,
     extractNewsKeywords

@@ -201,12 +201,26 @@ select {
   font-size: 12px;
   font-weight: 700;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  padding: 3px 9px;
+  padding: 3px 10px;
   border-radius: 999px;
   background: rgba(59, 130, 246, 0.28);
   border: 1px solid rgba(147, 197, 253, 0.5);
   color: #ffffff;
   letter-spacing: 0.4px;
+  cursor: pointer;
+  transition: background 0.16s, border-color 0.16s, transform 0.14s, box-shadow 0.16s;
+}
+
+.version-badge:hover {
+  background: rgba(59, 130, 246, 0.52);
+  border-color: #bfdbfe;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(59, 130, 246, 0.35);
+}
+
+.version-badge:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
 }
 
 .topbar-actions {
@@ -1540,6 +1554,63 @@ select:focus {
 
 .toast.error {
   background: var(--danger);
+}
+
+/* Version Changelog Modal */
+.changelog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 430px;
+  overflow-y: auto;
+}
+
+.changelog-item {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 12px 14px;
+  background: var(--surface-subtle);
+}
+
+.changelog-item.is-latest {
+  border-color: var(--accent);
+  background: var(--card-solid);
+}
+
+.changelog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.changelog-ver-tag {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--badge-input-bg);
+  color: var(--badge-input-text);
+}
+
+.changelog-date {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.changelog-bullets {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 13.5px;
+  color: var(--text);
+  line-height: 1.65;
+}
+
+.changelog-bullets li + li {
+  margin-top: 3px;
 }
 
 @media (max-width: 1024px) {

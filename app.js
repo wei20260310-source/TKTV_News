@@ -1,7 +1,25 @@
 (function () {
   "use strict";
 
-  const APP_VERSION = "v261128.1";
+  const APP_VERSION = "v261128.2";
+  const APP_CHANGELOG = [
+    {
+      version: "v261128.2",
+      date: "2026/11/28（第 2 次修改）",
+      items: [
+        "【版本紀錄視窗】上方版本號改為可點擊按鈕（含滑鼠懸停效果），點擊即可查看各版本詳細修改內容。",
+        "【AI 錯字偵測修復】修正舊版寫死 gemini-2.5-flash 導致新金鑰回傳 404 的問題，改為透過 Gemini API 動態查詢可用模型（自動偵測並切換至 gemini-3.8-flash 等可用模型）。"
+      ]
+    },
+    {
+      version: "v261128.1",
+      date: "2026/11/28（第 1 次修改）",
+      items: [
+        "網頁頂欄與分頁標題加入版本號顯示（格式：vYYMMDD.當日修改次數）。",
+        "機關首長名錄改為單一鎖定「高雄市政府人事處官方名錄（kpdforum.kcg.gov.tw/Manager2/）」，移除下拉選單並自動修復舊快取。"
+      ]
+    }
+  ];
   const CONFIG_STORAGE_KEY = "gangdu_news_config_v1";
   const DRAFT_STORAGE_KEY = "gangdu_news_draft_v1";
   const APPEARANCE_STORAGE_KEY = "gangdu_news_appearance_v1";
@@ -594,6 +612,12 @@
     btnOpenAppearance: document.getElementById("btnOpenAppearance"),
     btnOpenOfficials: document.getElementById("btnOpenOfficials"),
     btnOpenSpellCheckTop: document.getElementById("btnOpenSpellCheckTop"),
+    appVersionBadge: document.getElementById("appVersionBadge"),
+    changelogModal: document.getElementById("changelogModal"),
+    btnCloseChangelog: document.getElementById("btnCloseChangelog"),
+    btnDoneChangelog: document.getElementById("btnDoneChangelog"),
+    changelogList: document.getElementById("changelogList"),
+    changelogCurrentVer: document.getElementById("changelogCurrentVer"),
 
     inputDateRoc: document.getElementById("inputDateRoc"),
     inputDatePicker: document.getElementById("inputDatePicker"),
@@ -2188,6 +2212,53 @@
     els.officialsModal.classList.add("hidden");
   }
 
+  // ---------- Version Changelog Modal ----------
+
+  function renderChangelogList() {
+    if (!els.changelogList) return;
+    els.changelogList.innerHTML = "";
+    APP_CHANGELOG.forEach((entry, idx) => {
+      const card = document.createElement("div");
+      card.className = `changelog-item${idx === 0 ? " is-latest" : ""}`;
+
+      const head = document.createElement("div");
+      head.className = "changelog-head";
+
+      const verTag = document.createElement("span");
+      verTag.className = "changelog-ver-tag";
+      verTag.textContent = idx === 0 ? `${entry.version}（目前版本）` : entry.version;
+
+      const dateSpan = document.createElement("span");
+      dateSpan.className = "changelog-date";
+      dateSpan.textContent = entry.date || "";
+
+      head.append(verTag, dateSpan);
+
+      const ul = document.createElement("ul");
+      ul.className = "changelog-bullets";
+      (entry.items || []).forEach((line) => {
+        const li = document.createElement("li");
+        li.textContent = line;
+        ul.appendChild(li);
+      });
+
+      card.append(head, ul);
+      els.changelogList.appendChild(card);
+    });
+    if (els.changelogCurrentVer) {
+      els.changelogCurrentVer.textContent = APP_VERSION;
+    }
+  }
+
+  function openChangelogModal() {
+    renderChangelogList();
+    if (els.changelogModal) els.changelogModal.classList.remove("hidden");
+  }
+
+  function closeChangelogModal() {
+    if (els.changelogModal) els.changelogModal.classList.add("hidden");
+  }
+
   // ---------- Spell Check Modal ----------
 
   function runAndRenderSpellCheck(useAi) {
@@ -2201,7 +2272,11 @@
       els.spellCheckList.innerHTML = '<p class="help-text" style="padding:12px;">AI 分析中，請稍候...</p>';
       window.NewsSpellChecker.runAiSpellCheck(draft, config.geminiApiKey)
         .then((res) => {
-          spellState = { issues: res.issues, fields: res.fields, sourceLabel: "AI 深度校對" };
+          spellState = {
+            issues: res.issues,
+            fields: res.fields,
+            sourceLabel: res.modelUsed ? `AI 深度校對 (${res.modelUsed})` : "AI 深度校對"
+          };
           renderSpellCheckList();
         })
         .catch((err) => {
@@ -3213,6 +3288,16 @@
       };
       reader.readAsText(file, "utf-8");
     });
+
+    // Version Changelog Modal Events
+    if (els.appVersionBadge) els.appVersionBadge.addEventListener("click", openChangelogModal);
+    if (els.btnCloseChangelog) els.btnCloseChangelog.addEventListener("click", closeChangelogModal);
+    if (els.btnDoneChangelog) els.btnDoneChangelog.addEventListener("click", closeChangelogModal);
+    if (els.changelogModal) {
+      els.changelogModal.addEventListener("click", (e) => {
+        if (e.target === els.changelogModal) closeChangelogModal();
+      });
+    }
 
     // Settings Modal Events
     els.btnOpenSettings.addEventListener("click", openSettingsModal);
